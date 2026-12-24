@@ -16,8 +16,8 @@ All services run on the shared external bridge network **`pwn20wnd-network`** wi
 | :--- | :--- | :--- | :---: | :---: | :--- |
 | `db` | `myomotion_db` | `postgres:15-alpine` | `5455` | `5432` | Relational storage (`PGTZ=Asia/Kuala_Lumpur`, `pg_isready` healthcheck) |
 | `mqtt` | `myomotion_mqtt` | `eclipse-mosquitto:latest` | `1892` / `9002` | `1883` / `9001` | MQTT TCP broker &amp; WebSockets listener |
-| `backend` | `myomotion_backend` | `./backend` (non-root `appuser`) | `8840` | `8000` | FastAPI REST, WebSocket bridge, Paho-MQTT worker |
-| `frontend` | `myomotion_frontend` | `./frontend` (`nginx:alpine`) | `8841` | `80` | Clean URL routing (`/rehab`, `/settings`, `/history`) &amp; reverse proxy |
+| `backend` | `myomotion_backend` | `./backend` (non-root `appuser`) | `8840` | `8000` | FastAPI REST, WebSocket bridge, Paho-MQTT worker + 1 Hz live telemetry logging |
+| `frontend` | `myomotion_frontend` | `./frontend` (`nginx:alpine`) | `8841` | `80` | Single-page 3D Studio (`/`), legacy redirects (`/rehab`, `/history`, `/settings`), `/login`, &amp; reverse proxy |
 
 ---
 

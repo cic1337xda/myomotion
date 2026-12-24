@@ -13,8 +13,9 @@
 * **Transport:** MQTT v3.1.1 over TCP
 * **Default Port:** `1892` (mapped externally to Mosquitto `1883`)
 * **Client ID Format:** `MyoMotion-Node-<MAC>` (e.g., `MyoMotion-Node-CC7B5C284994`, uppercase hex without colons)
-* **Telemetry Cadence:** Non-blocking `millis()` timer at **20 Hz (every 50 ms)**, `QoS 0`
+* **Telemetry Cadence:** Non-blocking `millis()` timer at **20 Hz (every 50 ms)**, `QoS 0` with strict `isfinite()` anti-`NaN` JSON protection
 * **Peak EMG Sampling:** Continuous `micros()` loop at **1000 Hz** during 3-second MVC calibration
+* **Diagnostics & Auto-Arm:** ESP32 prints a throttled 500 ms `[LIVE]` Serial line (`P_mag`/`D_mag` health + angle + EMG), backend prints a throttled 1 Hz `[MQTT DATA <MAC>]` Docker log, and the web dashboard automatically arms `mode:elbow`/`mode:wrist` when an online node is still in `IDLE`
 
 ---
 
@@ -81,8 +82,8 @@
 
 | Command Payload | Action Performed on ESP32 |
 | :--- | :--- |
-| `mode:elbow` | Arm Elbow Curl pipeline &amp; zero baseline |
-| `mode:wrist` | Arm Wrist Curl (Sagittal 1-DoF) pipeline &amp; zero baseline |
+| `mode:elbow` | Arm twist-decoupled Elbow Curl (bone-axis swing) pipeline &amp; zero baseline (10x valid-quat retry) |
+| `mode:wrist` | Arm twist-decoupled Wrist Curl (signed sagittal 1-DoF pitch) pipeline &amp; zero baseline (10x valid-quat retry) |
 | `mode:idle` / `stop` | Disarm kinematics pipeline back to standby `IDLE` |
 | `tare` / `zero` | Re-zero current active joint quaternion offset (`0.0°`) |
 | `elbow:min` | Store current smoothed elbow angle as Straight (`Min`) limit |

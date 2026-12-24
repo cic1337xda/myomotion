@@ -25,14 +25,16 @@
 
 ## 🧠 2. Kinematik Biomekanik &amp; Algoritma Kiraan Ulangan
 
-### A. Elbow Curl (Biceps — Sesaran Kuaternion 1-DoF)
-* Orientasi relatif: $q_{\text{rel}} = q_{\text{prox}}^* \otimes q_{\text{dist}}$, disifarkan melalui $q_{\text{joint}} = q_{\text{rel}} \otimes q_{\text{offset}}^*$.
-* Sudut fleksi: $\theta = 2 \arccos(|w|)$ yang dilicinkan dengan penapis EMA ($\alpha = 0.20$).
+### A. Elbow Curl (Biceps — Sudut Hayunan Paksi Tulang Nyahganding Pulas)
+* Orientasi relatif: $q_{\text{rel}} = q_{\text{prox}}^* \otimes q_{\text{dist}}$, disifarkan dalam bingkai tempatan distal melalui $q_{\text{joint}} = q_{\text{offset}}^* \otimes q_{\text{rel}}$ (menghapuskan kebocoran sudut gulung pemasangan antara tali sensor proksimal dan distal).
+* Memutarkan paksi membujur tulang $\mathbf{v} = [1, 0, 0]^T$ melalui $\mathbf{v}' = q_{\text{joint}} \otimes \mathbf{v} \otimes q_{\text{joint}}^*$ dan mengira sudut hayunan tulen:
+  $$\theta = \text{atan2}\!\left(\sqrt{v_y^2 + v_z^2},\; v_x\right)$$
+  yang dilicinkan dengan penapis EMA ($\alpha = 0.20$). Kebal sepenuhnya terhadap pulasan lengan kiri-kanan ($\pm 180^\circ$ kekal $0.0^\circ$) serta sudut peletakan tali di sekeliling forearm.
 * Penormalan ROM terkalibrasi antara **Lurus (`elbow_min`)** dan **Fleksi Maksimum (`elbow_max`)**:
   $$\text{progress} = \frac{\theta - \theta_{\min}}{\theta_{\max} - \theta_{\min}}$$
 
-### B. Wrist Curl (Forearm — Pic Sagital 1-DoF)
-* Mengunjurkan paksi membujur $[1, 0, 0]^T$ melalui putaran kuaternion analitikal untuk mendapatkan pic sagital $\phi = \text{atan2}(-v_z, v_x)$ tanpa kekunci gimbal.
+### B. Wrist Curl (Forearm — Pic Sagital 1-DoF Bertanda)
+* Menggunakan penyingkiran ofset bingkai distal yang sama $q_{\text{joint}} = q_{\text{offset}}^* \otimes q_{\text{rel}}$ dan mengunjurkan paksi membujur $[1, 0, 0]^T$ untuk mendapatkan pic sagital bertanda $\phi = \text{atan2}(-v_z, v_x)$ tanpa kekunci gimbal — mengasingkan lenturan naik-turun sambil menolak pulasan pergelangan tangan serta sisihan kiri-kanan.
 * Penormalan ROM terkalibrasi antara **Bawah (`bottom`)** dan **Atas (`top`)**:
   $$\text{progress} = \frac{\phi - \phi_{\text{bottom}}}{\phi_{\text{top}} - \phi_{\text{bottom}}}$$
 

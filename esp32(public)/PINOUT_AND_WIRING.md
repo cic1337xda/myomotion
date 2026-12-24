@@ -29,7 +29,7 @@
 | `GND` | `GND` | Common isolated ground |
 | `SDA` | `GPIO 21` | `I2C_SDA_PIN_1` |
 | `SCL` | `GPIO 22` | `I2C_SCL_PIN_1` |
-| `ADD` / `ADR` | `3V3` | Forces I2C address to `0x29` |
+| `ADD` / `ADR` | `3V3` *(optional)* | Selects I2C address `0x29` (GY-BNO055 boards with onboard pull-up already default to `0x29` without wiring `ADR`) |
 
 ### 2. Dynamic BNO055 (#2 — Distal Segment, I2C Bus 1 / `TwoWire(1)`)
 *Placement: Forearm for Elbow Curl mode, or Hand Dorsum for Wrist Curl mode.*
@@ -40,7 +40,7 @@
 | `GND` | `GND` | Common isolated ground |
 | `SDA` | `GPIO 18` | `I2C_SDA_PIN_2` |
 | `SCL` | `GPIO 19` | `I2C_SCL_PIN_2` |
-| `ADD` / `ADR` | `3V3` | Forces I2C address to `0x29` |
+| `ADD` / `ADR` | `3V3` *(optional)* | Selects I2C address `0x29` (GY-BNO055 boards with onboard pull-up already default to `0x29` without wiring `ADR`) |
 
 ### 3. MyoWare 2.0 Muscle Sensor (sEMG)
 *Placement: Biceps Brachii belly (Elbow Curl) or Forearm Flexors (Wrist Curl).*
@@ -57,5 +57,6 @@
 
 1. **Galvanic USB Isolation (Mandatory):** Always power and connect the ESP32 through an **ADuM-based USB Isolator** when electrodes are attached to human skin. This breaks mains-earth ground loops, prevents leakage current hazards, and eliminates 50/60 Hz mains hum on the EMG waveform.
 2. **ADC1 vs ADC2 on ESP32:** `GPIO 32` belongs to `ADC1`. Never move the MyoWare signal pin to `ADC2` pins (`GPIO 0, 2, 4, 12–15, 25–27`), as ESP32 hardware disables `ADC2` while WiFi is active.
-3. **Independent Physical I2C Buses:** Separating both BNO055 sensors onto `Wire` (`21/22`) and `TwoWire(1)` (`18/19`) prevents bus capacitance buildup over long arm cables and allows identical `0x29` addressing without collision.
-4. **3.3V Logic Compliance:** Never supply 5V directly to the MyoWare `VIN` pin when feeding `ENV` into an ESP32 GPIO, as output swings above 3.3V can damage the ADC input stage.
+3. **Independent Physical I2C Buses (100 kHz + 50 ms Timeout):** Separating both BNO055 sensors onto `Wire` (`21/22`) and `TwoWire(1)` (`18/19`) at 100 kHz with 50 ms timeouts prevents bus capacitance buildup or hangs over long arm cables and allows identical `0x29` addressing without collision.
+4. **Sensor Mounting Orientation (Longitudinal X-Axis):** Align each BNO055 PCB so its printed **X-axis points longitudinally along the limb** (upper arm $\rightarrow$ forearm $\rightarrow$ hand). Elbow Curl's swing-twist math is invariant to strap roll around the forearm, while Wrist Curl reads signed vertical pitch cleanly when the hand sensor sits flat on the dorsum of the hand.
+5. **3.3V Logic Compliance:** Never supply 5V directly to the MyoWare `VIN` pin when feeding `ENV` into an ESP32 GPIO, as output swings above 3.3V can damage the ADC input stage.

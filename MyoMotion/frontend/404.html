@@ -1,48 +1,53 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-radius="soft">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>404 Page Not Found — MyoMotion</title>
   <meta name="description" content="The requested MyoMotion clinical resource could not be found.">
+  <meta name="theme-color" content="#141210">
   <link rel="canonical" href="https://myomotion.flowkraft.xyz/404">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/style.css?v=6">
 </head>
 <body class="dark">
-
-  <div class="ambient-glow">
-    <div class="ambient-sphere sphere-blue"></div>
-  </div>
-
-  <div class="standalone-page">
-    <header class="standalone-header liquid-glass">
-      <div style="display: flex; align-items: center; gap: 10px;">
-        <img src="/favicon.svg" alt="MyoMotion Logo" style="width: 26px; height: 26px; border-radius: 6px;">
-        <span style="font-size: 15px; font-weight: 800;">MyoMotion</span>
+  <div class="app-shell">
+    <header class="studio-header">
+      <div class="studio-header-inner">
+        <a href="/" class="brand-chip">
+          <img src="/favicon.svg" alt="MyoMotion" class="brand-mark">
+          <span class="brand-meta">
+            <span class="brand-name">MyoMotion</span>
+            <span class="brand-tag">Clinical Biomechanics</span>
+          </span>
+        </a>
+        <a href="/" class="btn btn-sm">Overview</a>
       </div>
-      <a href="/" class="liquid-btn" style="padding: 6px 14px; font-size: 12px;">Home</a>
     </header>
 
-    <main class="standalone-main liquid-glass" style="padding: 60px 30px; text-align: center; justify-content: center; align-items: center;">
-      <div style="font-size: 72px; font-weight: 900; letter-spacing: -0.04em; color: var(--apple-blue); line-height: 1; margin-bottom: 14px;">
-        404
-      </div>
-      <h1 style="font-size: 22px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 12px;">Kinematic Stream Not Found</h1>
-      <p style="font-size: 14px; color: var(--text-secondary); max-width: 420px; line-height: 1.6; margin-bottom: 26px;">
-        The clinical route or rehabilitation session endpoint you are attempting to locate does not exist or has been archived.
-      </p>
-      <a href="/" class="liquid-btn liquid-btn-primary" style="padding: 12px 24px; font-size: 14px;">
-        &larr; Return to Dashboard Overview
-      </a>
+    <main class="standalone-main" style="display: flex; align-items: center; justify-content: center;" data-enter>
+      <section class="surface-card prose-card" style="width: 100%; max-width: 520px; text-align: center; align-items: center;">
+        <div class="mono" style="font-size: 64px; font-weight: 600; letter-spacing: -0.05em; color: var(--accent); line-height: 1;">
+          404
+        </div>
+        <h1 class="page-title" style="font-size: 24px;">Kinematic stream not found</h1>
+        <p style="max-width: 40ch;">
+          The clinical route or rehabilitation session endpoint you requested does not exist or has been archived.
+        </p>
+        <a href="/" class="btn btn-primary btn-lg">
+          &larr; Return to dashboard overview
+        </a>
+      </section>
     </main>
 
-    <footer class="footer" style="border-top: none;">
-      <div>&copy; <span id="copyright-year">2026</span> MyoMotion Clinical Systems &bull; flowkraft.xyz</div>
-      <div class="footer-links">
-        <a href="/">Overview</a>
-        <a href="/privacy">Privacy</a>
+    <footer class="studio-footer">
+      <div class="studio-footer-inner">
+        <div>&copy; <span id="copyright-year">2026</span> MyoMotion Clinical Systems &bull; flowkraft.xyz</div>
+        <div class="footer-links">
+          <a href="/">Overview</a>
+          <a href="/privacy">Privacy Policy</a>
+        </div>
       </div>
     </footer>
   </div>
@@ -50,7 +55,12 @@
   <script>
     document.getElementById("copyright-year").textContent = new Date().getFullYear();
     const savedTheme = localStorage.getItem("myomotion_theme") || "dark";
-    if (savedTheme === "light") document.body.classList.remove("dark");
+    if (savedTheme === "light") {
+      document.body.classList.remove("dark");
+      document.documentElement.classList.remove("dark");
+    } else {
+      document.documentElement.classList.add("dark");
+    }
   </script>
 </body>
 </html>

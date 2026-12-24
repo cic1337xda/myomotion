@@ -49,6 +49,7 @@ Install the following libraries via **Arduino Library Manager** (`Sketch -> Incl
    ```text
    [SYSTEM] Device Node MAC: CC7B5C284994
    ```
-2. Log into the MyoMotion web dashboard and navigate to **Device Settings** (`/settings`).
-3. Enter the 12-character MAC address and click **+ Link Sensor Node**.
-4. Open **Active Rehab** (`/rehab`) — the status pill turns green (**Hardware Connected**). Select **Elbow Curl** or **Wrist Curl** to arm the firmware pipeline.
+2. Log into the MyoMotion single-page web dashboard (`/`) and click the **Settings** gear bubble (`/#settings`).
+3. Enter the 12-character MAC address and click **+ Link Sensor Node**, then close the modal.
+4. The header status chip turns green (**Hardware Connected**) and the dashboard automatically arms the ESP32 from `IDLE` into your selected mode (**Elbow Curl** or **Wrist Curl**).
+5. You can monitor live 500 ms `[LIVE]` angle, EMG, and quaternion health (`P_mag` / `D_mag`) in the Arduino Serial Monitor; if a sensor ever hits a power glitch (10 consecutive zero-quaternion frames), firmware automatically recovers `OPERATION_MODE_IMUPLUS` without rebooting.

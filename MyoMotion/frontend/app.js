@@ -15,6 +15,9 @@ let wsConnection = null;
 let activeSessionId = null;
 let sessionStartTime = null;
 let sessionTimerInterval = null;
+let lastLoadedHistory = [];
+let demoActive = false;
+let lastAutoArmMs = 0;
 
 // Calibrated Elbow Curl ROM boundaries (Straight = min, Max Flex = max)
 let elbowLimits = {
@@ -39,27 +42,37 @@ let sessionMetrics = {
   emgSum: 0.0,
   emgCount: 0,
   reps: 0,
-  repState: "waiting_straight", // Elbow: "waiting_straight"|"at_straight"|"at_max"; Wrist: "waiting_bottom"|"at_bottom"|"at_top"
+  repState: "waiting_straight",
   peakEmgInRep: 0.0
 };
 
 // Oscilloscope buffer
 const emgHistory = new Array(120).fill(0);
 
-// Initialize Theme
+// Theme Helpers
+function applyTheme(theme) {
+  const isDark = theme === "dark";
+  document.body.classList.toggle("dark", isDark);
+  document.documentElement.classList.toggle("dark", isDark);
+  localStorage.setItem("myomotion_theme", isDark ? "dark" : "light");
+
+  const btnLight = document.getElementById("btn-theme-light");
+  const btnDark = document.getElementById("btn-theme-dark");
+  if (btnLight) btnLight.classList.toggle("active", !isDark);
+  if (btnDark) btnDark.classList.toggle("active", isDark);
+
+  window.dispatchEvent(new CustomEvent("myomotion:themechange", { detail: { isDark } }));
+  drawOscilloscope();
+}
+
 function initTheme() {
   const savedTheme = localStorage.getItem("myomotion_theme") || "dark";
-  if (savedTheme === "dark") {
-    document.body.classList.add("dark");
-  } else {
-    document.body.classList.remove("dark");
-  }
+  applyTheme(savedTheme);
 }
 
 function toggleTheme() {
-  document.body.classList.toggle("dark");
   const isDark = document.body.classList.contains("dark");
-  localStorage.setItem("myomotion_theme", isDark ? "dark" : "light");
+  applyTheme(isDark ? "light" : "dark");
 }
 
 function showToast(message, type = "success") {
@@ -70,8 +83,8 @@ function showToast(message, type = "success") {
   toast.className = `apple-toast ${type === "success" ? "toast-success" : "toast-error"}`;
 
   const iconSvg = type === "success"
-    ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--apple-green)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="20 6 9 17 4 12"></polyline></svg>`
-    : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--apple-red)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`;
+    ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--bio)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="20 6 9 17 4 12"></polyline></svg>`
+    : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`;
 
   toast.innerHTML = `
     <div style="display:flex; align-items:center;">${iconSvg}</div>
@@ -100,11 +113,12 @@ async function checkAuth() {
     const user = await res.json();
     currentUser = user;
 
-    // Populate sidebar user details
     const userNameEl = document.getElementById("sidebar-user-name");
     const userRoleEl = document.getElementById("sidebar-user-role");
+    const userAvatarEl = document.getElementById("sidebar-user-avatar");
     if (userNameEl) userNameEl.textContent = user.username;
-    if (userRoleEl) userRoleEl.textContent = user.is_admin ? "Clinical Admin" : "Patient";
+    if (userRoleEl) userRoleEl.textContent = user.is_admin ? "Admin" : "Patient";
+    if (userAvatarEl && user.username) userAvatarEl.textContent = user.username.charAt(0).toUpperCase();
 
     return user;
   } catch (err) {
@@ -115,7 +129,103 @@ async function checkAuth() {
   }
 }
 
+// Reusable Studio Confirmation Popup Modal (Replaces native confirm() + secures Logout/Reset/Stop)
+function ensureConfirmModal() {
+  let backdrop = document.getElementById("studio-confirm-modal");
+  if (backdrop) return backdrop;
+
+  backdrop = document.createElement("div");
+  backdrop.id = "studio-confirm-modal";
+  backdrop.className = "modal-backdrop";
+  backdrop.setAttribute("role", "dialog");
+  backdrop.setAttribute("aria-modal", "true");
+  backdrop.setAttribute("aria-labelledby", "confirm-modal-title");
+  backdrop.innerHTML = `
+    <div class="modal-card">
+      <div class="modal-head">
+        <div class="modal-title-row">
+          <span id="confirm-modal-icon" class="modal-icon danger"></span>
+          <h2 id="confirm-modal-title" class="modal-title">Confirm action</h2>
+        </div>
+        <button type="button" id="confirm-modal-close" class="icon-btn" aria-label="Close dialog">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <p id="confirm-modal-message" class="modal-body"></p>
+      <div class="modal-actions">
+        <button type="button" id="confirm-modal-cancel" class="btn">Cancel</button>
+        <button type="button" id="confirm-modal-ok" class="btn btn-danger">Confirm</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(backdrop);
+  return backdrop;
+}
+
+function showConfirmModal({ title, message, confirmText = "Confirm", variant = "danger" }) {
+  return new Promise((resolve) => {
+    const backdrop = ensureConfirmModal();
+    const titleEl = document.getElementById("confirm-modal-title");
+    const msgEl = document.getElementById("confirm-modal-message");
+    const iconEl = document.getElementById("confirm-modal-icon");
+    const okBtn = document.getElementById("confirm-modal-ok");
+    const cancelBtn = document.getElementById("confirm-modal-cancel");
+    const closeBtn = document.getElementById("confirm-modal-close");
+
+    titleEl.textContent = title;
+    msgEl.textContent = message;
+    okBtn.textContent = confirmText;
+
+    const btnClass = variant === "danger"
+      ? "btn btn-danger"
+      : (variant === "warn" ? "btn btn-warn" : (variant === "bio" ? "btn btn-bio" : "btn btn-primary"));
+    okBtn.className = btnClass;
+    iconEl.className = `modal-icon ${variant}`;
+
+    const iconSvgs = {
+      danger: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`,
+      warn: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`,
+      bio: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`,
+      primary: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>`,
+    };
+    iconEl.innerHTML = iconSvgs[variant] || iconSvgs.danger;
+
+    const cleanup = (result) => {
+      backdrop.classList.remove("open");
+      okBtn.onclick = null;
+      cancelBtn.onclick = null;
+      closeBtn.onclick = null;
+      backdrop.onclick = null;
+      document.removeEventListener("keydown", onKey);
+      resolve(result);
+    };
+
+    const onKey = (e) => {
+      if (e.key === "Escape") cleanup(false);
+    };
+
+    okBtn.onclick = () => cleanup(true);
+    cancelBtn.onclick = () => cleanup(false);
+    closeBtn.onclick = () => cleanup(false);
+    backdrop.onclick = (e) => {
+      if (e.target === backdrop) cleanup(false);
+    };
+    document.addEventListener("keydown", onKey);
+
+    backdrop.classList.add("open");
+    setTimeout(() => okBtn.focus(), 30);
+  });
+}
+
 async function handleLogout() {
+  const confirmed = await showConfirmModal({
+    title: "Sign out of MyoMotion?",
+    message: "You will need to sign in again to access live ESP32 telemetry and clinical rehabilitation records.",
+    confirmText: "Sign out",
+    variant: "danger"
+  });
+  if (!confirmed) return;
+
   try {
     await fetch("/api/auth/logout", { method: "POST" });
   } catch (e) {}
@@ -142,6 +252,8 @@ function connectWebSocket() {
       const msg = JSON.parse(event.data);
       if (msg.type === "telemetry") {
         if (!currentDeviceMac || currentDeviceMac === msg.mac) {
+          // Stop demo preview automatically when real ESP32 packets arrive
+          if (demoActive) toggleDemoMode(false);
           handleIncomingTelemetry(msg.mac, msg.data);
         }
       } else if (msg.type === "device_status") {
@@ -215,8 +327,45 @@ function updateWristBoundsUI() {
   }
 }
 
+function toggleDemoMode(forceState) {
+  demoActive = typeof forceState === "boolean" ? forceState : !demoActive;
+  if (window.armRenderer) {
+    window.armRenderer.setDemoMode(demoActive);
+  }
+  const btn = document.getElementById("demo-toggle-btn");
+  const lbl = document.getElementById("demo-toggle-label");
+  if (btn) {
+    btn.classList.toggle("btn-primary", demoActive);
+    btn.classList.toggle("primary", demoActive);
+  }
+  if (lbl) {
+    lbl.textContent = demoActive ? "Stop Demo" : "Live Demo";
+  }
+  if (!demoActive) {
+    checkCurrentDeviceStatus();
+  }
+}
+
 function handleIncomingTelemetry(mac, data) {
-  updateDeviceStatusBadge(data.is_online, data.is_online ? "Hardware Connected" : "Sensor Offline");
+  if (mac !== "DEMO") {
+    if (!currentDeviceMac && mac) {
+      currentDeviceMac = mac;
+      localStorage.setItem("myomotion_active_mac", mac);
+    }
+    updateDeviceStatusBadge(data.is_online !== false, data.is_online !== false ? "Hardware Connected" : "Sensor Offline");
+
+    // ESP32 boots into MODE_IDLE (EMG only, gyro parked) until armed via MQTT command.
+    // Auto-arm into active dashboard mode (elbow or wrist) immediately so gyro starts streaming!
+    if (data.mode === "idle" && currentDeviceMac) {
+      const now = Date.now();
+      if (now - lastAutoArmMs > 2500) {
+        lastAutoArmMs = now;
+        dispatchCommand(`mode:${currentMode}`, true);
+      }
+    }
+  } else {
+    updateDeviceStatusBadge(true, "Live Demo Active");
+  }
 
   // Sync calibrated Elbow Straight/Max Flex limits from hardware telemetry if present
   if (typeof data.elbow_min === "number" && typeof data.elbow_max === "number") {
@@ -236,7 +385,7 @@ function handleIncomingTelemetry(mac, data) {
     updateWristBoundsUI();
   }
 
-  // Update canvas renderer if available
+  // Update 3D canvas renderer if available
   if (window.armRenderer) {
     window.armRenderer.updateData(data);
   }
@@ -248,11 +397,12 @@ function handleIncomingTelemetry(mac, data) {
   const percent = data.percent !== null && data.percent !== undefined ? data.percent : 0;
   const mvc = data.mvc || 0;
 
-  // DOM Elements
   const angleValEl = document.getElementById("hud-primary-angle");
   const angleLabelEl = document.getElementById("hud-primary-angle-label");
   const subAngleValEl = document.getElementById("hud-secondary-angle");
+  const romBarEl = document.getElementById("hud-rom-bar");
   const emgPercentEl = document.getElementById("hud-emg-percent");
+  const emgBarEl = document.getElementById("hud-emg-bar");
   const emgRawEl = document.getElementById("hud-emg-raw");
   const mvcValEl = document.getElementById("hud-mvc-peak");
   const repStatusEl = document.getElementById("hud-rep-status");
@@ -265,6 +415,10 @@ function handleIncomingTelemetry(mac, data) {
     if (angleValEl) angleValEl.textContent = `${angle.toFixed(1)}°`;
     if (angleLabelEl) angleLabelEl.textContent = "Elbow Curl Angle";
     if (subAngleValEl) subAngleValEl.textContent = `Curl Progress: ${Math.round(elbowPct)}% (${elbowLimits.min.toFixed(0)}° → ${elbowLimits.max.toFixed(0)}°)`;
+    if (romBarEl) {
+      romBarEl.style.width = `${Math.round(elbowPct)}%`;
+      romBarEl.style.backgroundColor = elbowPct >= 75 ? "var(--bio)" : (elbowPct <= 25 ? "var(--warn)" : "var(--accent)");
+    }
   } else {
     const romSpan = wristLimits.top - wristLimits.bottom;
     const progressPct = Math.abs(romSpan) >= 5.0
@@ -273,11 +427,28 @@ function handleIncomingTelemetry(mac, data) {
     if (angleValEl) angleValEl.textContent = `${pitch >= 0 ? "+" : ""}${pitch.toFixed(1)}°`;
     if (angleLabelEl) angleLabelEl.textContent = "Wrist Curl Angle (Sagittal)";
     if (subAngleValEl) subAngleValEl.textContent = `Curl Progress: ${Math.round(progressPct)}% (${wristLimits.bottom.toFixed(0)}° → ${wristLimits.top.toFixed(0)}°)`;
+    if (romBarEl) {
+      romBarEl.style.width = `${Math.round(progressPct)}%`;
+      romBarEl.style.backgroundColor = progressPct >= 75 ? "var(--bio)" : (progressPct <= 25 ? "var(--warn)" : "var(--accent)");
+    }
   }
 
   if (emgPercentEl) emgPercentEl.textContent = `${Math.round(percent)}%`;
-  if (emgRawEl) emgRawEl.textContent = `Raw ADC: ${raw}`;
+  if (emgBarEl) emgBarEl.style.width = `${Math.min(100, Math.round(percent))}%`;
+  if (emgRawEl) emgRawEl.textContent = `ADC: ${raw}`;
   if (mvcValEl) mvcValEl.textContent = `MVC: ${Math.round(mvc)}`;
+
+  // Sync rising history sheet mini summary bar (if on full-screen rehab studio)
+  const miniAngle = document.getElementById("mini-angle");
+  const miniEmg = document.getElementById("mini-emg");
+  const miniReps = document.getElementById("mini-reps");
+  if (miniAngle) {
+    miniAngle.textContent = currentMode === "elbow"
+      ? `${angle.toFixed(1)}°`
+      : `${pitch >= 0 ? "+" : ""}${pitch.toFixed(1)}°`;
+  }
+  if (miniEmg) miniEmg.textContent = `${Math.round(percent)}%`;
+  if (miniReps) miniReps.textContent = String(sessionMetrics.reps);
 
   // Push to oscilloscope buffer
   emgHistory.push(percent);
@@ -287,7 +458,6 @@ function handleIncomingTelemetry(mac, data) {
   // If session is active, accumulate clinical metrics & run Rep State Machine
   if (activeSessionId) {
     if (currentMode === "elbow") {
-      // Elbow Curl Rep State Machine: Straight (<=25% ROM) -> Max Flex (>=75% ROM + EMG >=20%) = +1 Rep
       if (angle > sessionMetrics.maxFlexion) sessionMetrics.maxFlexion = angle;
       if (angle < sessionMetrics.maxExtension) sessionMetrics.maxExtension = angle;
 
@@ -320,7 +490,6 @@ function handleIncomingTelemetry(mac, data) {
         }
       }
     } else {
-      // Wrist Curl Rep State Machine: Bottom (<=25% ROM) -> Top (>=75% ROM + EMG >=20%) = +1 Rep
       if (pitch > sessionMetrics.maxFlexion) sessionMetrics.maxFlexion = pitch;
       if (pitch < sessionMetrics.maxExtension) sessionMetrics.maxExtension = pitch;
 
@@ -360,51 +529,76 @@ function handleIncomingTelemetry(mac, data) {
   }
 }
 
-// Oscilloscope Canvas Visualizer
+window.handleIncomingTelemetry = handleIncomingTelemetry;
+
+// HiDPI Retina Clinical Oscilloscope Visualizer
 function drawOscilloscope() {
   const canvas = document.getElementById("emg-oscilloscope");
   if (!canvas) return;
-  const ctx = canvas.getContext("2d");
-  const w = canvas.width;
-  const h = canvas.height;
 
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(200, Math.floor(rect.width || 380));
+  const h = Math.max(120, Math.floor(rect.height || 156));
+  if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+  }
+
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
 
   const isDark = document.body.classList.contains("dark");
-  ctx.strokeStyle = isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)";
+  const gridColor = isDark ? "rgba(244,236,224,0.07)" : "rgba(25,24,22,0.07)";
+  const lineColor = isDark ? "#38b29a" : "#1e7d6b";
+
+  // Horizontal clinical grid lines (25%, 50%, 75%)
+  ctx.strokeStyle = gridColor;
   ctx.lineWidth = 1;
+  [0.25, 0.5, 0.75].forEach((ratio) => {
+    const gy = Math.round(h * ratio) + 0.5;
+    ctx.beginPath();
+    ctx.moveTo(0, gy);
+    ctx.lineTo(w, gy);
+    ctx.stroke();
+  });
 
-  // Grid
+  // 20% Rep verification threshold dashed line
+  const threshY = h - (EMG_REP_THRESHOLD / 120.0) * (h - 20) - 10;
+  ctx.save();
+  ctx.setLineDash([4, 4]);
+  ctx.strokeStyle = isDark ? "rgba(230, 106, 53, 0.50)" : "rgba(200, 75, 22, 0.45)";
   ctx.beginPath();
-  ctx.moveTo(0, h / 2);
-  ctx.lineTo(w, h / 2);
+  ctx.moveTo(0, threshY);
+  ctx.lineTo(w, threshY);
   ctx.stroke();
+  ctx.restore();
 
-  // Waveform
+  // Waveform stroke
   ctx.beginPath();
   const step = w / (emgHistory.length - 1);
   for (let i = 0; i < emgHistory.length; i++) {
     const val = emgHistory[i];
-    // Map 0 - 120% MVC to canvas height
     const y = h - (val / 120.0) * (h - 20) - 10;
     const x = i * step;
     if (i === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   }
 
-  ctx.strokeStyle = "#32D74B";
-  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = lineColor;
+  ctx.lineWidth = 2.2;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   ctx.stroke();
 
-  // Gradient fill under curve
+  // Soft clinical gradient fill
   ctx.lineTo(w, h);
   ctx.lineTo(0, h);
   ctx.closePath();
   const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, "rgba(50, 215, 75, 0.25)");
-  grad.addColorStop(1, "rgba(50, 215, 75, 0.0)");
+  grad.addColorStop(0, isDark ? "rgba(56, 178, 154, 0.25)" : "rgba(30, 125, 107, 0.18)");
+  grad.addColorStop(1, "rgba(56, 178, 154, 0.0)");
   ctx.fillStyle = grad;
   ctx.fill();
 }
@@ -416,26 +610,32 @@ function switchRehabMode(mode, silent = false) {
     window.armRenderer.setMode(currentMode);
   }
 
-  // Update Segmented buttons
-  document.querySelectorAll(".segmented-option").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.mode === currentMode);
+  document.querySelectorAll(".segmented-option[data-mode]").forEach((btn) => {
+    const active = btn.dataset.mode === currentMode;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", String(active));
   });
 
-  // Toggle Elbow Straight/Max vs Wrist Bottom/Top calibration bars
+  const stageModeBadge = document.getElementById("stage-mode-badge");
+  if (stageModeBadge) {
+    stageModeBadge.textContent = currentMode === "wrist" ? "Wrist Curl" : "Bicep Curl";
+    stageModeBadge.className = currentMode === "wrist"
+      ? "user-role-badge badge-warn"
+      : "user-role-badge";
+  }
+  const miniMode = document.getElementById("mini-mode");
+  if (miniMode) miniMode.textContent = currentMode === "wrist" ? "Wrist Curl" : "Bicep Curl";
+
   const elbowCalBar = document.getElementById("elbow-rom-calibration");
   const wristCalBar = document.getElementById("wrist-rom-calibration");
-  if (elbowCalBar) {
-    elbowCalBar.style.display = currentMode === "elbow" ? "flex" : "none";
-  }
-  if (wristCalBar) {
-    wristCalBar.style.display = currentMode === "wrist" ? "flex" : "none";
-  }
+  if (elbowCalBar) elbowCalBar.style.display = currentMode === "elbow" ? "flex" : "none";
+  if (wristCalBar) wristCalBar.style.display = currentMode === "wrist" ? "flex" : "none";
+
   updateElbowBoundsUI();
   updateWristBoundsUI();
 
-  // Dispatch MQTT pipeline switch command to ESP32
   if (currentDeviceMac) {
-    dispatchCommand(`mode:${currentMode}`);
+    dispatchCommand(`mode:${currentMode}`, silent);
   }
 
   if (!silent) {
@@ -443,11 +643,35 @@ function switchRehabMode(mode, silent = false) {
   }
 }
 
-// Command Dispatcher (Tare, Wrist Bottom/Top, Calibrate, Baseline, Reset)
-async function dispatchCommand(cmd) {
+// Command Dispatcher (Tare, Elbow Min/Max, Wrist Bottom/Top, Calibrate, Baseline, Reset)
+async function dispatchCommand(cmd, silent = false) {
   if (!currentDeviceMac) {
-    showToast("Please select or add a device in Settings first.", "error");
+    if (!silent) showToast("Please select or add a device in Settings first.", "error");
     return;
+  }
+
+  // Require confirmation popup before clearing calibrated limits or MVC
+  if (cmd === "reset" || cmd === "elbow:reset" || cmd === "wrist:reset") {
+    const labels = {
+      reset: {
+        title: "Reset MyoWare MVC calibration?",
+        message: "This clears the stored 100% MVC peak and 0% rest baseline on your ESP32 sensor node."
+      },
+      "elbow:reset": {
+        title: "Reset elbow ROM limits?",
+        message: "Calibrated Straight (Min) and Max Flex boundaries will return to the default 0° → 120° range."
+      },
+      "wrist:reset": {
+        title: "Reset wrist curl ROM limits?",
+        message: "Calibrated Bottom and Top pitch boundaries will return to the default -40° → +40° range."
+      }
+    };
+    const confirmed = await showConfirmModal({
+      ...labels[cmd],
+      confirmText: "Reset calibration",
+      variant: "warn"
+    });
+    if (!confirmed) return;
   }
 
   try {
@@ -462,12 +686,14 @@ async function dispatchCommand(cmd) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || "Command failed.");
 
+    if (silent) return;
+
     if (cmd === "tare") {
       showToast("Baseline angle zeroed (0°).", "success");
     } else if (cmd === "elbow:min") {
-      showToast("Elbow STRAIGHT (Min) position calibrated!", "success");
+      showToast("Elbow STRAIGHT (Min) position calibrated.", "success");
     } else if (cmd === "elbow:max") {
-      showToast("Elbow MAX FLEX (Max) position calibrated!", "success");
+      showToast("Elbow MAX FLEX (Max) position calibrated.", "success");
     } else if (cmd === "elbow:reset") {
       elbowLimits.min = 0.0;
       elbowLimits.max = 120.0;
@@ -476,9 +702,9 @@ async function dispatchCommand(cmd) {
       updateElbowBoundsUI();
       showToast("Elbow Straight/Max limits reset to 0° / 120°.", "success");
     } else if (cmd === "wrist:bottom") {
-      showToast("Wrist Curl BOTTOM (lowest) position calibrated!", "success");
+      showToast("Wrist Curl BOTTOM (lowest) position calibrated.", "success");
     } else if (cmd === "wrist:top") {
-      showToast("Wrist Curl TOP (highest) position calibrated!", "success");
+      showToast("Wrist Curl TOP (highest) position calibrated.", "success");
     } else if (cmd === "wrist:reset") {
       wristLimits.bottom = -40.0;
       wristLimits.top = 40.0;
@@ -487,7 +713,7 @@ async function dispatchCommand(cmd) {
       updateWristBoundsUI();
       showToast("Wrist Curl Bottom/Top limits reset to -40° / +40°.", "success");
     } else if (cmd === "calibrate") {
-      showToast("MVC Calibration initiated! Flex & squeeze maximum contraction for 3 seconds!", "success");
+      showToast("MVC Calibration initiated. Flex & squeeze maximum contraction for 3 seconds.", "success");
     } else if (cmd === "baseline") {
       showToast("MyoWare RELAX baseline (0%) captured.", "success");
     } else if (cmd === "reset") {
@@ -496,7 +722,7 @@ async function dispatchCommand(cmd) {
       showToast(`Command '${cmd}' acknowledged by hardware.`, "success");
     }
   } catch (err) {
-    showToast(err.message, "error");
+    if (!silent) showToast(err.message, "error");
   }
 }
 
@@ -504,9 +730,10 @@ async function dispatchCommand(cmd) {
 async function startSession() {
   if (activeSessionId) return;
 
-  const patientName = document.getElementById("session-patient-name")?.value || currentUser?.username || "Self";
+  const patientName = document.getElementById("session-patient-name")?.value.trim() || "Self";
   const startBtn = document.getElementById("session-start-btn");
   const stopBtn = document.getElementById("session-stop-btn");
+  const timerChip = document.getElementById("session-timer-chip");
 
   try {
     const res = await fetch("/api/rehab/session/start", {
@@ -524,7 +751,6 @@ async function startSession() {
     activeSessionId = data.session_id;
     sessionStartTime = new Date();
 
-    // Reset trackers
     sessionMetrics = {
       maxFlexion: currentMode === "wrist" ? -90.0 : 0.0,
       maxExtension: 180.0,
@@ -547,27 +773,40 @@ async function startSession() {
 
     if (startBtn) startBtn.style.display = "none";
     if (stopBtn) stopBtn.style.display = "inline-flex";
+    if (timerChip) timerChip.classList.add("recording");
 
-    // Timer interval
     const timerEl = document.getElementById("session-timer");
+    const miniTimerEl = document.getElementById("mini-timer");
     sessionTimerInterval = setInterval(() => {
       const elapsed = Math.floor((new Date() - sessionStartTime) / 1000);
       const mins = String(Math.floor(elapsed / 60)).padStart(2, "0");
       const secs = String(elapsed % 60).padStart(2, "0");
       if (timerEl) timerEl.textContent = `${mins}:${secs}`;
+      if (miniTimerEl) miniTimerEl.textContent = `${mins}:${secs}`;
     }, 1000);
 
-    showToast(`Rehabilitation Session #${activeSessionId} started!`, "success");
+    showToast(`Rehabilitation Session #${activeSessionId} started.`, "success");
   } catch (err) {
-    showToast(err.message, "error");
+    if (!silent) showToast(err.message, "error");
   }
 }
 
 async function stopSession() {
   if (!activeSessionId) return;
 
+  const elapsedNow = Math.max(1, Math.floor((new Date() - sessionStartTime) / 1000));
+  const minsStr = `${Math.floor(elapsedNow / 60)}m ${elapsedNow % 60}s`;
+  const confirmed = await showConfirmModal({
+    title: `Finish & archive Session #${activeSessionId}?`,
+    message: `Commit ${sessionMetrics.reps} verified reps (${minsStr}, Peak ${Math.round(sessionMetrics.peakMvc)}% MVC) permanently to clinical history.`,
+    confirmText: "Commit session",
+    variant: "bio"
+  });
+  if (!confirmed) return;
+
   const startBtn = document.getElementById("session-start-btn");
   const stopBtn = document.getElementById("session-stop-btn");
+  const timerChip = document.getElementById("session-timer-chip");
   clearInterval(sessionTimerInterval);
 
   const durationSec = Math.max(1, Math.floor((new Date() - sessionStartTime) / 1000));
@@ -590,15 +829,24 @@ async function stopSession() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || "Failed to commit session.");
 
-    showToast(`Session #${activeSessionId} completed & archived! Total Reps: ${sessionMetrics.reps}`, "success");
+    showToast(`Session #${activeSessionId} completed & archived. Total Reps: ${sessionMetrics.reps}`, "success");
     activeSessionId = null;
 
     if (startBtn) startBtn.style.display = "inline-flex";
     if (stopBtn) stopBtn.style.display = "none";
+    if (timerChip) timerChip.classList.remove("recording");
     const timerEl = document.getElementById("session-timer");
+    const miniTimerEl = document.getElementById("mini-timer");
     if (timerEl) timerEl.textContent = "00:00";
+    if (miniTimerEl) miniTimerEl.textContent = "00:00";
+
+    // Refresh inline history table on Active Rehab immediately after saving!
+    if (document.getElementById("rehab-history-tbody")) {
+      const rf = document.getElementById("rehab-history-filter")?.value || "";
+      loadHistoryRecords(rf, "rehab-history-tbody");
+    }
   } catch (err) {
-    showToast(err.message, "error");
+    if (!silent) showToast(err.message, "error");
   }
 }
 
@@ -615,39 +863,46 @@ async function loadUserDevices() {
     container.innerHTML = "";
     if (devices.length === 0) {
       container.innerHTML = `
-        <div style="padding: 24px; text-align: center; color: var(--text-tertiary); font-size: 13px;">
-          No hardware nodes registered. Enter your ESP32 MAC address below.
+        <div class="text-subtle" style="padding: 24px; text-align: center; font-size: 14px;">
+          No hardware nodes registered yet. Enter your ESP32 MAC address on the left.
         </div>`;
       return;
     }
 
     devices.forEach((d) => {
-      // Pick the first device as active if none set
-      if (!currentDeviceMac) currentDeviceMac = d.mac_address;
+      if (!currentDeviceMac) {
+        currentDeviceMac = d.mac_address;
+        localStorage.setItem("myomotion_active_mac", d.mac_address);
+        checkCurrentDeviceStatus();
+      }
+      if (currentDeviceMac === d.mac_address && d.is_online) {
+        const now = Date.now();
+        if (now - lastAutoArmMs > 2500) {
+          lastAutoArmMs = now;
+          dispatchCommand(`mode:${currentMode}`, true);
+        }
+      }
+      const isSelected = currentDeviceMac === d.mac_address;
 
       const card = document.createElement("div");
-      card.className = "user-card";
-      card.style.flexDirection = "row";
-      card.style.alignItems = "center";
-      card.style.justifyContent = "space-between";
-      card.style.padding = "14px 18px";
+      card.className = `device-row ${isSelected ? "active-node" : ""}`;
 
       card.innerHTML = `
         <div style="display:flex; align-items:center; gap:12px;">
-          <div class="status-dot ${d.is_online ? "online" : "offline"}"></div>
+          <span class="status-dot ${d.is_online ? "online" : "offline"}"></span>
           <div>
-            <div style="font-size:14px; font-weight:700;">${d.device_name}</div>
-            <div style="font-size:11px; color:var(--text-tertiary); font-family:monospace;">${d.mac_address}</div>
+            <div style="font-size:14px; font-weight:600; color:var(--ink);">${escapeHtml(d.device_name)}</div>
+            <div class="mono text-subtle" style="font-size:12px;">${escapeHtml(d.mac_address)}</div>
           </div>
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
-          <span class="user-role-badge" style="background:${d.is_online ? "rgba(50,215,75,0.15)" : "rgba(255,59,48,0.15)"}; color:${d.is_online ? "var(--apple-green)" : "var(--apple-red)"};">
+          <span class="user-role-badge ${d.is_online ? "badge-bio" : "badge-danger"}">
             ${d.is_online ? "ONLINE" : "OFFLINE"}
           </span>
-          <button class="liquid-btn" onclick="selectActiveDevice('${d.mac_address}')" style="padding:6px 12px; font-size:12px;">
-            ${currentDeviceMac === d.mac_address ? "Active" : "Select"}
+          <button type="button" class="btn btn-sm ${isSelected ? "btn-primary" : ""}" onclick="selectActiveDevice('${escapeHtml(d.mac_address)}')">
+            ${isSelected ? "Active" : "Select"}
           </button>
-          <button class="liquid-btn liquid-btn-danger" onclick="deleteDevice(${d.id})" style="padding:6px 10px; font-size:12px;">
+          <button type="button" class="btn btn-danger btn-sm" onclick="deleteDevice(${d.id}, '${escapeHtml(d.device_name).replace(/'/g, "\\'")}')" aria-label="Remove device ${escapeHtml(d.device_name)}">
             &times;
           </button>
         </div>
@@ -655,7 +910,7 @@ async function loadUserDevices() {
       container.appendChild(card);
     });
   } catch (err) {
-    showToast(err.message, "error");
+    if (!silent) showToast(err.message, "error");
   }
 }
 
@@ -663,6 +918,7 @@ function selectActiveDevice(mac) {
   currentDeviceMac = mac;
   localStorage.setItem("myomotion_active_mac", mac);
   loadUserDevices();
+  checkCurrentDeviceStatus();
   showToast(`Device ${mac} designated as active sensor node.`, "success");
 }
 
@@ -690,36 +946,66 @@ async function addDeviceHandler(e) {
     input.value = "";
     if (nameInput) nameInput.value = "";
 
-    // Check device live status
     if (device.is_online) {
-      showToast(`Device ${device.mac_address} registered and is ONLINE!`, "success");
+      showToast(`Device ${device.mac_address} registered and is ONLINE.`, "success");
     } else {
-      showToast(`Device ${device.mac_address} registered. (Note: Device not found / currently offline on MQTT broker).`, "error");
+      showToast(`Device ${device.mac_address} registered. Currently offline on MQTT broker.`, "error");
     }
 
     currentDeviceMac = device.mac_address;
     localStorage.setItem("myomotion_active_mac", device.mac_address);
     loadUserDevices();
+    checkCurrentDeviceStatus();
   } catch (err) {
-    showToast(err.message, "error");
+    if (!silent) showToast(err.message, "error");
   }
 }
 
-async function deleteDevice(id) {
-  if (!confirm("Are you sure you wish to delete this device node?")) return;
+async function deleteDevice(id, deviceName = "") {
+  const confirmed = await showConfirmModal({
+    title: "Remove wearable sensor node?",
+    message: deviceName
+      ? `Unlink "${deviceName}" from your clinician account? You can re-pair its MAC address anytime.`
+      : "Unlink this ESP32 sensor node from your clinician account? You can re-pair it anytime.",
+    confirmText: "Remove node",
+    variant: "danger"
+  });
+  if (!confirmed) return;
+
   try {
     const res = await fetch(`/api/devices/${id}`, { method: "DELETE" });
     if (!res.ok) throw new Error("Could not remove device.");
     showToast("Device unregistered successfully.", "success");
     loadUserDevices();
   } catch (err) {
-    showToast(err.message, "error");
+    if (!silent) showToast(err.message, "error");
   }
 }
 
-// History Records Page
-async function loadHistoryRecords(jointFilter = "") {
-  const container = document.getElementById("history-table-body");
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (ch) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[ch]));
+}
+
+function formatSessionDate(isoStr) {
+  return new Date(isoStr).toLocaleDateString("en-US", {
+    month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
+  });
+}
+
+function formatDuration(sec) {
+  const s = Number(sec) || 0;
+  return `${Math.floor(s / 60)}m ${s % 60}s`;
+}
+
+// History Records Page & Active Rehab Inline History Sheet
+async function loadHistoryRecords(jointFilter = "", tbodyId = "history-table-body") {
+  const container = document.getElementById(tbodyId);
   if (!container) return;
 
   try {
@@ -728,48 +1014,253 @@ async function loadHistoryRecords(jointFilter = "") {
     const sessions = await res.json();
     if (!res.ok) throw new Error(sessions.detail || "Failed to load history.");
 
+    lastLoadedHistory = Array.isArray(sessions) ? sessions : [];
+
+    // Update archive summary tiles (if on /history page)
+    const sCount = document.getElementById("hist-stat-sessions");
+    const sReps = document.getElementById("hist-stat-reps");
+    const sRom = document.getElementById("hist-stat-rom");
+    const sMvc = document.getElementById("hist-stat-mvc");
+    if (sCount) sCount.textContent = lastLoadedHistory.length;
+    if (sReps) sReps.textContent = lastLoadedHistory.reduce((acc, s) => acc + (s.reps_count || 0), 0);
+    if (sRom) {
+      const peakRom = lastLoadedHistory.reduce((acc, s) => Math.max(acc, s.max_flexion_deg || 0), 0);
+      sRom.textContent = `${peakRom.toFixed(1)}°`;
+    }
+    if (sMvc) {
+      const peakMvc = lastLoadedHistory.reduce((acc, s) => Math.max(acc, s.peak_emg_mvc || 0), 0);
+      sMvc.textContent = `${Math.round(peakMvc)}%`;
+    }
+
     container.innerHTML = "";
-    if (sessions.length === 0) {
-      container.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:30px; color:var(--text-tertiary);">No clinical rehabilitation records logged yet.</td></tr>`;
+    if (lastLoadedHistory.length === 0) {
+      container.innerHTML = `<tr><td colspan="9" class="text-subtle" style="text-align:center; padding:32px;">No clinical rehabilitation records logged yet.</td></tr>`;
       return;
     }
 
-    sessions.forEach((s) => {
+    lastLoadedHistory.forEach((s) => {
       const row = document.createElement("tr");
-      const dateStr = new Date(s.start_time).toLocaleDateString("en-US", {
-        month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
-      });
-      const duration = `${Math.floor(s.duration_seconds / 60)}m ${s.duration_seconds % 60}s`;
+      const patientName = escapeHtml((s.patient_name || "").trim() || "Self");
+      const jointBadge = s.target_joint === "elbow" ? "" : "badge-warn";
 
       row.innerHTML = `
-        <td style="padding:14px 16px; font-weight:700;">#${s.id}</td>
-        <td style="padding:14px 16px;">${dateStr}</td>
-        <td style="padding:14px 16px;">
-          <span class="user-role-badge" style="background:${s.target_joint === "elbow" ? "rgba(0,122,255,0.15)" : "rgba(255,159,10,0.15)"}; color:${s.target_joint === "elbow" ? "var(--apple-blue)" : "var(--apple-orange)"};">
-            ${s.target_joint.toUpperCase()}
-          </span>
+        <td class="mono" style="font-weight:600;">#${s.id}</td>
+        <td style="font-weight:600;">${patientName}</td>
+        <td class="text-muted">${formatSessionDate(s.start_time)}</td>
+        <td><span class="user-role-badge ${jointBadge}">${escapeHtml(s.target_joint.toUpperCase())}</span></td>
+        <td class="mono">${s.max_flexion_deg}°</td>
+        <td class="mono" style="color:var(--bio); font-weight:600;">${s.peak_emg_mvc}%</td>
+        <td class="mono" style="font-weight:600;">${s.reps_count}</td>
+        <td class="mono text-muted">${formatDuration(s.duration_seconds)}</td>
+        <td class="text-right">
+          <button type="button" class="btn btn-danger btn-sm" onclick="deleteHistorySession(${s.id}, '${tbodyId}')" aria-label="Delete session #${s.id}">Delete</button>
         </td>
-        <td style="padding:14px 16px; font-variant-numeric:tabular-nums;">${s.max_flexion_deg}°</td>
-        <td style="padding:14px 16px; font-variant-numeric:tabular-nums; color:var(--apple-green); font-weight:700;">${s.peak_emg_mvc}%</td>
-        <td style="padding:14px 16px; font-weight:700;">${s.reps_count}</td>
-        <td style="padding:14px 16px; color:var(--text-secondary);">${duration}</td>
       `;
       container.appendChild(row);
     });
   } catch (err) {
-    showToast(err.message, "error");
+    if (!silent) showToast(err.message, "error");
+  }
+}
+
+async function deleteHistorySession(sessionId, tbodyId = "history-table-body") {
+  const confirmed = await showConfirmModal({
+    title: `Delete clinical session #${sessionId}?`,
+    message: "This rehabilitation record and its ROM/sEMG metrics will be permanently removed from the archive.",
+    confirmText: "Delete session",
+    variant: "danger"
+  });
+  if (!confirmed) return;
+
+  try {
+    const res = await fetch(`/api/rehab/session/${sessionId}`, { method: "DELETE" });
+    if (!res.ok) throw new Error("Failed to delete session.");
+    showToast(`Session #${sessionId} deleted.`, "success");
+    const filterEl = tbodyId === "rehab-history-tbody"
+      ? document.getElementById("rehab-history-filter")
+      : document.getElementById("history-filter-joint");
+    loadHistoryRecords(filterEl?.value || "", tbodyId);
+  } catch (err) {
+    if (!silent) showToast(err.message, "error");
+  }
+}
+
+// Floating Settings Bubble Modal Controller (Single-Page Studio)
+function openSettingsModal() {
+  const modal = document.getElementById("settings-modal");
+  if (!modal) return;
+  modal.classList.add("open");
+  loadUserDevices();
+  const navBtn = document.getElementById("nav-settings-btn");
+  if (navBtn) navBtn.classList.add("active");
+}
+
+function closeSettingsModal() {
+  const modal = document.getElementById("settings-modal");
+  if (!modal) return;
+  modal.classList.remove("open");
+  const navBtn = document.getElementById("nav-settings-btn");
+  if (navBtn) navBtn.classList.remove("active");
+}
+
+function initSettingsModal() {
+  const modal = document.getElementById("settings-modal");
+  if (!modal) return;
+
+  const openTriggers = [
+    document.getElementById("nav-settings-btn"),
+    document.getElementById("header-node-chip")
+  ];
+  openTriggers.forEach((btn) => {
+    if (btn) btn.addEventListener("click", openSettingsModal);
+  });
+
+  const closeBtn = document.getElementById("close-settings-modal");
+  if (closeBtn) closeBtn.addEventListener("click", closeSettingsModal);
+
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) closeSettingsModal();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && modal.classList.contains("open")) {
+      // Only close settings if confirm modal isn't on top
+      const confirmOpen = document.getElementById("studio-confirm-modal")?.classList.contains("open");
+      if (!confirmOpen) closeSettingsModal();
+    }
+  });
+}
+
+// Smooth 60 FPS Scroll-Driven 3D Shrink Choreography on Active Rehab
+function initRehabScrollChoreography() {
+  const frame = document.getElementById("hero-3d-frame");
+  const hud = document.getElementById("rehab-hud-layer");
+  if (!frame || !hud) return;
+
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const navLive = document.getElementById("nav-live-btn");
+  const navHist = document.getElementById("nav-history-btn");
+  let smoothP = 0;
+
+  function tick() {
+    const vh = Math.max(window.innerHeight, 600);
+    const rawP = Math.max(0, Math.min(1, window.scrollY / (vh * 0.65)));
+    smoothP += (rawP - smoothP) * (reduced ? 1 : 0.14);
+
+    const eased = 1 - Math.pow(1 - smoothP, 2.2);
+    const scale = 1 - eased * 0.50;
+    const translateY = -eased * 16;
+    const radius = eased * 38;
+    const frameOpacity = 1 - eased * 0.40;
+
+    frame.style.transform = `translate3d(0, ${translateY.toFixed(2)}vh, 0) scale(${scale.toFixed(4)})`;
+    frame.style.borderRadius = `${radius.toFixed(1)}px`;
+    frame.style.opacity = frameOpacity.toFixed(3);
+    frame.classList.toggle("shrunk", eased > 0.14);
+
+    const hudOpacity = Math.max(0, 1 - eased * 1.65);
+    const hudLift = -eased * 36;
+    hud.style.opacity = hudOpacity.toFixed(3);
+    hud.style.transform = `translate3d(0, ${hudLift.toFixed(1)}px, 0)`;
+    hud.style.pointerEvents = hudOpacity < 0.12 ? "none" : "";
+
+    // Sync center icon bubbles active highlight as user scrolls between 3D Live & History
+    const settingsOpen = document.getElementById("settings-modal")?.classList.contains("open");
+    if (navLive && navHist && !settingsOpen) {
+      const inHistory = eased > 0.48;
+      navLive.classList.toggle("active", !inHistory);
+      navHist.classList.toggle("active", inHistory);
+    }
+
+    if (window.armRenderer && typeof window.armRenderer.setScrollProgress === "function") {
+      window.armRenderer.setScrollProgress(eased);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  requestAnimationFrame(tick);
+
+  const sheet = document.getElementById("rehab-history-sheet");
+  const scrollToHistory = () => {
+    closeSettingsModal();
+    if (sheet) sheet.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const scrollToTop = () => {
+    closeSettingsModal();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  document.getElementById("scroll-to-history-btn")?.addEventListener("click", scrollToHistory);
+  document.getElementById("nav-history-btn")?.addEventListener("click", scrollToHistory);
+  document.getElementById("scroll-to-top-btn")?.addEventListener("click", scrollToTop);
+  document.getElementById("nav-live-btn")?.addEventListener("click", scrollToTop);
+}
+
+function exportHistoryCsv() {
+  if (!lastLoadedHistory.length) {
+    showToast("No session records to export.", "error");
+    return;
+  }
+  const headers = ["Session ID", "Subject", "Start Time", "Joint", "Max Flexion (deg)", "Peak sEMG (%MVC)", "Reps", "Duration (s)"];
+  const rows = lastLoadedHistory.map((s) => [
+    s.id,
+    `"${String(s.patient_name || "Self").replace(/"/g, '""')}"`,
+    s.start_time,
+    s.target_joint,
+    s.max_flexion_deg,
+    s.peak_emg_mvc,
+    s.reps_count,
+    s.duration_seconds
+  ]);
+  const csv = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `myomotion-sessions-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast("Clinical archive exported to CSV.", "success");
+}
+
+function initMicroInteractions() {
+  // Cursor-tracking subtle specular spotlight on primary studio cards
+  document.querySelectorAll(".spotlight-card").forEach((card) => {
+    card.addEventListener("pointermove", (e) => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty("--mx", `${e.clientX - r.left}px`);
+      card.style.setProperty("--my", `${e.clientY - r.top}px`);
+    });
+  });
+
+  // Mobile menu drawer toggle
+  const menuBtn = document.getElementById("mobile-menu-btn");
+  const drawer = document.getElementById("mobile-drawer");
+  if (menuBtn && drawer) {
+    menuBtn.addEventListener("click", () => {
+      const isOpen = drawer.classList.toggle("open");
+      menuBtn.setAttribute("aria-expanded", String(isOpen));
+    });
   }
 }
 
 // Global DOM Initialization
 document.addEventListener("DOMContentLoaded", async () => {
   initTheme();
+  initMicroInteractions();
 
   const yrEl = document.getElementById("copyright-year");
   if (yrEl) yrEl.textContent = new Date().getFullYear();
 
   const themeBtn = document.getElementById("theme-toggle-btn");
   if (themeBtn) themeBtn.addEventListener("click", toggleTheme);
+
+  const btnLight = document.getElementById("btn-theme-light");
+  const btnDark = document.getElementById("btn-theme-dark");
+  if (btnLight) btnLight.addEventListener("click", () => applyTheme("light"));
+  if (btnDark) btnDark.addEventListener("click", () => applyTheme("dark"));
 
   const logoutBtn = document.getElementById("sidebar-logout-btn");
   if (logoutBtn) logoutBtn.addEventListener("click", handleLogout);
@@ -781,28 +1272,70 @@ document.addEventListener("DOMContentLoaded", async () => {
   currentDeviceMac = localStorage.getItem("myomotion_active_mac") || "";
   checkCurrentDeviceStatus();
 
-  // Initialize Canvas Kinematics Renderer if canvas exists on page
-  if (document.getElementById("arm-simulation-canvas")) {
-    window.armRenderer = new ArmKinematicsRenderer("arm-simulation-canvas");
+  // Initialize 3D Anatomical Kinematics Renderer on Active Rehab page
+  const armHost = document.getElementById("arm-simulation-canvas");
+  if (armHost && window.ArmKinematicsRenderer) {
+    const variant = armHost.dataset.variant || "dashboard";
+    window.armRenderer = new ArmKinematicsRenderer("arm-simulation-canvas", {
+      variant,
+      mode: currentMode
+    });
     updateElbowBoundsUI();
     updateWristBoundsUI();
+    drawOscilloscope();
 
     const targetMode = localStorage.getItem("myomotion_target_mode");
     if (targetMode === "wrist" || targetMode === "elbow") {
       localStorage.removeItem("myomotion_target_mode");
       switchRehabMode(targetMode, true);
     }
+
+    initRehabScrollChoreography();
+
+    const resetCamBtn = document.getElementById("reset-cam-btn");
+    if (resetCamBtn) {
+      resetCamBtn.addEventListener("click", () => {
+        if (window.armRenderer) window.armRenderer.resetCamera();
+      });
+    }
+  }
+
+  // Inline Session History sheet on Active Rehab
+  if (document.getElementById("rehab-history-tbody")) {
+    loadHistoryRecords("", "rehab-history-tbody");
+    const rehabFilter = document.getElementById("rehab-history-filter");
+    if (rehabFilter) {
+      rehabFilter.addEventListener("change", (e) => loadHistoryRecords(e.target.value, "rehab-history-tbody"));
+    }
+    const rehabExportBtn = document.getElementById("rehab-export-csv-btn");
+    if (rehabExportBtn) rehabExportBtn.addEventListener("click", exportHistoryCsv);
   }
 
   // Hook Segmented mode selector buttons
-  document.querySelectorAll(".segmented-option").forEach((btn) => {
+  document.querySelectorAll(".segmented-option[data-mode]").forEach((btn) => {
     btn.addEventListener("click", () => switchRehabMode(btn.dataset.mode));
   });
+
+  // Hook Live Demo preview button
+  const demoBtn = document.getElementById("demo-toggle-btn");
+  if (demoBtn) {
+    demoBtn.addEventListener("click", () => toggleDemoMode());
+  }
 
   // Start live WebSocket stream
   connectWebSocket();
 
-  // Settings page forms
+  // Floating Settings Bubble Modal + deep-link hash handling (#history, #settings)
+  initSettingsModal();
+  if (window.location.hash === "#settings") {
+    setTimeout(openSettingsModal, 120);
+  } else if (window.location.hash === "#history") {
+    setTimeout(() => {
+      document.getElementById("rehab-history-sheet")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 180);
+  }
+
+  // Settings page / modal forms
   const addDevForm = document.getElementById("add-device-form");
   if (addDevForm) addDevForm.addEventListener("submit", addDeviceHandler);
   if (document.getElementById("devices-list-container")) {
@@ -816,9 +1349,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (filterSelect) {
       filterSelect.addEventListener("change", (e) => loadHistoryRecords(e.target.value));
     }
+    const exportBtn = document.getElementById("export-csv-btn");
+    if (exportBtn) exportBtn.addEventListener("click", exportHistoryCsv);
   }
 
-  // Dashboard Overview Quick Stats
+  // Overview Quick Stats + Recent Sessions preview
   if (document.getElementById("overview-total-sessions")) {
     try {
       const res = await fetch("/api/rehab/history?limit=100");
@@ -829,6 +1364,31 @@ document.addEventListener("DOMContentLoaded", async () => {
         document.getElementById("overview-total-reps").textContent = totalReps;
         const highestPeak = sessions.reduce((acc, s) => Math.max(acc, s.peak_emg_mvc || 0), 0);
         document.getElementById("overview-peak-mvc").textContent = `${Math.round(highestPeak)}%`;
+
+        const recentBody = document.getElementById("overview-recent-body");
+        if (recentBody) {
+          recentBody.innerHTML = "";
+          if (sessions.length === 0) {
+            recentBody.innerHTML = `<tr><td colspan="8" class="text-subtle" style="text-align:center; padding:28px;">No clinical sessions recorded yet. Start a session in Active Rehab.</td></tr>`;
+          } else {
+            sessions.slice(0, 5).forEach((s) => {
+              const tr = document.createElement("tr");
+              const patientName = escapeHtml((s.patient_name || "").trim() || "Self");
+              const jointBadge = s.target_joint === "elbow" ? "" : "badge-warn";
+              tr.innerHTML = `
+                <td class="mono" style="font-weight:600;">#${s.id}</td>
+                <td style="font-weight:600;">${patientName}</td>
+                <td class="text-muted">${formatSessionDate(s.start_time)}</td>
+                <td><span class="user-role-badge ${jointBadge}">${escapeHtml(s.target_joint.toUpperCase())}</span></td>
+                <td class="mono">${s.max_flexion_deg}°</td>
+                <td class="mono" style="color:var(--bio); font-weight:600;">${s.peak_emg_mvc}%</td>
+                <td class="mono" style="font-weight:600;">${s.reps_count}</td>
+                <td class="mono text-muted">${formatDuration(s.duration_seconds)}</td>
+              `;
+              recentBody.appendChild(tr);
+            });
+          }
+        }
       }
     } catch (e) {}
   }

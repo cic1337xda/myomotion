@@ -67,7 +67,7 @@ class DeviceCommandRequest(BaseModel):
 
 class RehabSessionStartRequest(BaseModel):
     target_joint: str = Field(pattern="^(elbow|wrist)$")
-    patient_name: Optional[str] = "Patient"
+    patient_name: Optional[str] = "Self"
     device_mac: Optional[str] = None
 
 

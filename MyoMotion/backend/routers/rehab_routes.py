@@ -40,12 +40,14 @@ def start_rehab_session(
         # Notify physical sensor to switch active kinematics mode
         send_node_command(clean_mac, f"mode:{target_joint}")
 
+    clean_patient_name = (body.patient_name or "").strip() or "Self"
+
     new_session = RehabSession(
         user_id=current_user.id,
         device_mac=clean_mac,
         target_joint=target_joint,
         target_muscle=target_muscle,
-        patient_name=body.patient_name or current_user.username,
+        patient_name=clean_patient_name,
         start_time=now_local()
     )
     db.add(new_session)

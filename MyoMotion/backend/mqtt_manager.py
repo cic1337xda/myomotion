@@ -1,5 +1,6 @@
 import os
 import json
+import time
 import asyncio
 from typing import Dict, Any, Optional
 import paho.mqtt.client as mqtt
@@ -13,6 +14,7 @@ MQTT_BROKER_PORT = int(os.environ.get("MQTT_BROKER_PORT", 1883))
 # Global memory cache of live devices
 # mac -> state dict
 live_devices: Dict[str, Dict[str, Any]] = {}
+last_telemetry_log_ts: Dict[str, float] = {}
 main_event_loop: Optional[asyncio.AbstractEventLoop] = None
 
 
@@ -120,6 +122,17 @@ def on_message(client, userdata, msg, *args, **kwargs):
             if "calibrating" in data:
                 live_devices[mac]["calibrating"] = bool(data["calibrating"])
 
+            # Throttled live telemetry log (1 line/sec per node) for easy Docker diagnostics
+            now_mono = time.monotonic()
+            if now_mono - last_telemetry_log_ts.get(mac, 0.0) >= 1.0:
+                last_telemetry_log_ts[mac] = now_mono
+                st = live_devices[mac]
+                print(
+                    f"[MQTT DATA {mac}] mode={st['mode']} | angle={st['angle']:.1f} deg | "
+                    f"pitch={st['pitch']:.1f} deg | emg={st['raw']} ({st['percent']:.1f}%) | mvc={st['mvc']:.0f}",
+                    flush=True
+                )
+
             # Real-time WebSocket forwarding to dashboard
             broadcast_data = {
                 "type": "telemetry",
@@ -129,8 +142,7 @@ def on_message(client, userdata, msg, *args, **kwargs):
             if main_event_loop and main_event_loop.is_running():
                 asyncio.run_coroutine_threadsafe(ws_manager.broadcast(broadcast_data), main_event_loop)
         except Exception as e:
-            # Drop malformed telemetry frame gracefully
-            pass
+            print(f"[MQTT WARN {mac}] Dropped malformed telemetry frame: {e} | payload={payload_str[:160]}", flush=True)
 
 
 # Initialize Paho MQTT client

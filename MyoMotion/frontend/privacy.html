@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-radius="soft">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Privacy Policy — MyoMotion</title>
-  <meta name="description" content="Data governance, biometrics telemetry security, and patient confidentiality standards for MyoMotion platform.">
+  <meta name="description" content="Data governance, biometrics telemetry security, and patient confidentiality standards for the MyoMotion clinical platform.">
+  <meta name="theme-color" content="#141210">
   <link rel="canonical" href="https://myomotion.flowkraft.xyz/privacy">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Privacy Policy — MyoMotion">
@@ -17,63 +18,67 @@
   <meta name="twitter:image" content="https://myomotion.flowkraft.xyz/og-preview.png">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/style.css?v=6">
 </head>
 <body class="dark">
-
-  <div class="ambient-glow">
-    <div class="ambient-sphere sphere-blue"></div>
-  </div>
-
-  <div class="standalone-page">
-    <header class="standalone-header liquid-glass">
-      <div style="display: flex; align-items: center; gap: 10px;">
-        <img src="/favicon.svg" alt="MyoMotion Logo" style="width: 26px; height: 26px; border-radius: 6px;">
-        <span style="font-size: 15px; font-weight: 800;">MyoMotion</span>
+  <div class="app-shell">
+    <header class="studio-header">
+      <div class="studio-header-inner">
+        <a href="/" class="brand-chip">
+          <img src="/favicon.svg" alt="MyoMotion" class="brand-mark">
+          <span class="brand-meta">
+            <span class="brand-name">MyoMotion</span>
+            <span class="brand-tag">Clinical Biomechanics</span>
+          </span>
+        </a>
+        <a href="/" class="btn btn-sm">&larr; Return to app</a>
       </div>
-      <a href="/" class="liquid-btn" style="padding: 6px 14px; font-size: 12px;">&larr; Back to App</a>
     </header>
 
-    <main class="standalone-main liquid-glass" style="padding: 36px 32px;">
-      <h1 style="font-size: 26px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 12px;">Privacy Policy &amp; Data Security</h1>
-      <p style="font-size: 13px; color: var(--text-tertiary); margin-bottom: 28px;">Last updated: October 2026 &bull; Compliant with Clinical Research Standards</p>
-
-      <section style="display: flex; flex-direction: column; gap: 20px; font-size: 14px; line-height: 1.7; color: var(--text-secondary);">
+    <main class="standalone-main" data-enter>
+      <article class="surface-card prose-card">
         <div>
-          <h2 style="font-size: 16px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">1. Biometric Data Collection</h2>
-          <p>
-            MyoMotion collects real-time upper-limb kinematics (elbow flexion angles and wrist curl sagittal pitch) and surface electromyography (MyoWare 2.0 sEMG voltages and %MVC) strictly for therapeutic rehabilitation biofeedback.
-          </p>
+          <h1 class="page-title">Privacy Policy &amp; Data Security</h1>
+          <p class="text-subtle" style="margin-top: 6px; font-size: 13px;">Clinical Research Governance &bull; MyoMotion Medical Systems</p>
         </div>
 
-        <div>
-          <h2 style="font-size: 16px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">2. Cryptographic Storage &amp; Token Architecture</h2>
+        <section>
+          <h2>1. Biometric Data Collection</h2>
           <p>
-            All authentication tokens are transmitted exclusively inside encrypted, server-side <code style="color: var(--apple-blue);">HttpOnly, SameSite=Lax</code> cookies. Tokens are strictly shielded from client-side JavaScript to eliminate Cross-Site Scripting (XSS) risks.
+            MyoMotion collects real-time upper-limb kinematics (elbow flexion angles and sagittal wrist curl pitch) and surface electromyography (MyoWare 2.0 sEMG voltages and %MVC) strictly for therapeutic rehabilitation biofeedback and clinical archiving.
           </p>
-        </div>
+        </section>
 
-        <div>
-          <h2 style="font-size: 16px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">3. Data Ownership &amp; Authorization Enforcement</h2>
+        <section>
+          <h2>2. Cryptographic Storage &amp; Token Architecture</h2>
           <p>
-            Every database transaction executes parameterized queries via SQLAlchemy ORM. Server-side access control guarantees clinicians and patients can only access devices and rehabilitation logs linked to their authenticated account.
+            All authentication tokens are transmitted exclusively inside encrypted, server-side <code>HttpOnly, SameSite=Lax</code> cookies. Session tokens are never stored in browser <code>localStorage</code> or <code>sessionStorage</code> to eliminate Cross-Site Scripting (XSS) token exposure.
           </p>
-        </div>
+        </section>
 
-        <div>
-          <h2 style="font-size: 16px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">4. Multi-Factor OTP Verification</h2>
+        <section>
+          <h2>3. Data Ownership &amp; Authorization Enforcement</h2>
           <p>
-            Account creation and password recovery require 6-digit one-time authorization codes dispatched via the Resend API from <code style="color: var(--apple-blue);">myomotion@mail.flowkraft.xyz</code>. OTP codes expire automatically within 5 minutes.
+            Every database query is parameterized via SQLAlchemy ORM. Server-side ownership enforcement guarantees clinicians and patients can only access devices and rehabilitation sessions bound to their authenticated account.
           </p>
-        </div>
-      </section>
+        </section>
+
+        <section>
+          <h2>4. Multi-Factor OTP Verification</h2>
+          <p>
+            Account creation and password recovery require 6-digit single-use authorization codes dispatched via Resend from <code>myomotion@mail.flowkraft.xyz</code>. Verification codes expire automatically and enforce strict attempt limits.
+          </p>
+        </section>
+      </article>
     </main>
 
-    <footer class="footer" style="border-top: none;">
-      <div>&copy; <span id="copyright-year">2026</span> MyoMotion Clinical Systems &bull; flowkraft.xyz</div>
-      <div class="footer-links">
-        <a href="/">Home</a>
-        <a href="/login">Login</a>
+    <footer class="studio-footer">
+      <div class="studio-footer-inner">
+        <div>&copy; <span id="copyright-year">2026</span> MyoMotion Clinical Systems &bull; flowkraft.xyz</div>
+        <div class="footer-links">
+          <a href="/">Overview</a>
+          <a href="/login">Sign in</a>
+        </div>
       </div>
     </footer>
   </div>
@@ -81,7 +86,12 @@
   <script>
     document.getElementById("copyright-year").textContent = new Date().getFullYear();
     const savedTheme = localStorage.getItem("myomotion_theme") || "dark";
-    if (savedTheme === "light") document.body.classList.remove("dark");
+    if (savedTheme === "light") {
+      document.body.classList.remove("dark");
+      document.documentElement.classList.remove("dark");
+    } else {
+      document.documentElement.classList.add("dark");
+    }
   </script>
 </body>
 </html>

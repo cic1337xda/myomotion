@@ -1,6 +1,6 @@
 # Platform Web &amp; Susunan Docker MyoMotion
 
-> Backend FastAPI berkontena, pangkalan data PostgreSQL, broker MQTT Eclipse Mosquitto, dan frontend Nginx bertema Liquid Glass.
+> Backend FastAPI berkontena, pangkalan data PostgreSQL, broker MQTT Eclipse Mosquitto, dan frontend Nginx Studio Klinikal 3D Three.js satu-halaman.
 
 ## 📑 Language Options / Pilihan Bahasa
 * 🇬🇧 **[English](README.md)**
@@ -13,7 +13,7 @@
 * **Backend:** FastAPI 0.111, SQLAlchemy 2.0, Alembic, PyJWT, Passlib (Bcrypt), SlowAPI, Resend, Paho-MQTT
 * **Pangkalan Data:** PostgreSQL 15 (diselaraskan ke `Asia/Kuala_Lumpur`)
 * **Pemesejan:** Eclipse Mosquitto (TCP + WebSockets) &amp; jambatan WebSocket FastAPI (`/ws/telemetry`)
-* **Frontend:** HTML5 Tulen, CSS3 (Apple Liquid Glass), JS ES6, Enjin Kanvas HTML5 60 FPS
+* **Frontend:** HTML5 Tulen, CSS3 (Cerah Warm Stone / Gelap Espresso Titanium, Tembaga Terracotta &amp; Teal Botani, Reddit Sans + JetBrains Mono), JS ES6, Enjin WebGL 3D Lengan &amp; Pergelangan Tangan Three.js (dengan sandaran Kanvas 2D), Gelembung HUD Terapung, Helaian Sejarah Tatal &amp; Modal Tetapan Terapung
 
 ---
 

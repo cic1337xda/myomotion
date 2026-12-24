@@ -1,198 +1,256 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-radius="soft">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Clinical Authorization Gateway — MyoMotion</title>
-  <meta name="description" content="Secure clinical login and registration gateway for MyoMotion upper-limb rehabilitation platform.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>MyoMotion — Clinical Authorization Gateway</title>
+  <meta name="description" content="Sign in to MyoMotion for real-time upper-limb elbow and wrist kinematics paired with MyoWare 2.0 sEMG biofeedback.">
+  <meta name="theme-color" content="#141210">
   <link rel="canonical" href="https://myomotion.flowkraft.xyz/login">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Clinical Authorization Gateway — MyoMotion">
-  <meta property="og:description" content="Secure clinical login and OTP registration gateway for MyoMotion upper-limb rehabilitation platform.">
+  <meta property="og:title" content="MyoMotion — Clinical Authorization Gateway">
+  <meta property="og:description" content="Real-time 3D upper-limb elbow & wrist kinematics and MyoWare 2.0 sEMG biofeedback platform.">
   <meta property="og:url" content="https://myomotion.flowkraft.xyz/login">
   <meta property="og:image" content="https://myomotion.flowkraft.xyz/og-preview.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Clinical Authorization Gateway — MyoMotion">
-  <meta name="twitter:description" content="Secure clinical login and OTP registration gateway for MyoMotion.">
+  <meta name="twitter:title" content="MyoMotion — Clinical Authorization Gateway">
+  <meta name="twitter:description" content="Real-time 3D upper-limb rehabilitation telemetry studio.">
   <meta name="twitter:image" content="https://myomotion.flowkraft.xyz/og-preview.png">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="stylesheet" href="/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" defer></script>
+  <link rel="stylesheet" href="/style.css?v=6">
 </head>
-<body class="dark" style="display: flex; flex-direction: column; min-height: 100vh;">
+<body class="dark">
+  <a class="skip-link" href="#auth-main">Skip to sign in</a>
+  <div id="toast-container" aria-live="polite"></div>
 
-  <div class="ambient-glow">
-    <div class="ambient-sphere sphere-blue"></div>
+  <div class="login-cinema">
+    <!-- Full-Bleed Real-Time 3D Sculpted Upper-Limb Cinema Backdrop -->
+    <div class="login-backdrop" aria-hidden="true">
+      <div id="login-3d-stage"></div>
+    </div>
+
+    <!-- Minimal Studio Topbar -->
+    <header class="login-topbar">
+      <a href="/login" class="brand-chip">
+        <img src="/favicon.svg" alt="MyoMotion" class="brand-mark">
+        <span class="brand-meta">
+          <span class="brand-name">MyoMotion</span>
+          <span class="brand-tag">Clinical Biomechanics</span>
+        </span>
+      </a>
+
+      <div class="header-tools">
+        <button type="button" id="cinema-pause-btn" class="icon-btn" aria-label="Pause background animation" aria-pressed="false" title="Pause or resume 3D preview">
+          <svg id="cinema-pause-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="6" y="4" width="4" height="16"></rect>
+            <rect x="14" y="4" width="4" height="16"></rect>
+          </svg>
+        </button>
+
+        <button type="button" id="theme-toggle-btn" class="icon-btn" aria-label="Switch light or dark theme" title="Switch theme">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Seamless Cinema Stage Grid: Hero Copy Left + Frosted Auth Card Right -->
+    <main id="auth-main" class="login-stage-grid" data-enter>
+      <div class="login-hero-copy">
+        <h1>Precision upper-limb rehabilitation.</h1>
+        <p>Live 3D elbow flexion and sagittal wrist curl kinematics synchronized with MyoWare 2.0 surface EMG biofeedback.</p>
+        <div class="showcase-metrics" aria-label="Live simulated preview telemetry">
+          <div class="kinetic-pill">
+            <span class="kinetic-dot"></span>
+            <strong id="showcase-mode">Bicep Curl</strong>
+          </div>
+          <div class="kinetic-pill">
+            <span>Joint</span>
+            <strong id="showcase-angle" class="mono">64°</strong>
+          </div>
+          <div class="kinetic-pill">
+            <span class="kinetic-dot bio"></span>
+            <span>sEMG</span>
+            <strong id="showcase-emg" class="mono">52% MVC</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="auth-floating-card spotlight-card">
+        <!-- 1. SIGN IN VIEW -->
+        <section id="login-view">
+          <div style="margin-bottom: 20px;">
+            <h2 class="auth-title">Clinician sign in</h2>
+            <p class="auth-sub">Access your neuromuscular telemetry studio and patient records.</p>
+          </div>
+
+          <form id="login-form" class="auth-form">
+            <div class="input-group">
+              <label for="login-email" class="input-label">Email address or username</label>
+              <input type="text" id="login-email" class="field-input" placeholder="clinician@mail.flowkraft.xyz" required autocomplete="email">
+            </div>
+
+            <div class="input-group">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <label for="login-password" class="input-label">Password</label>
+                <button type="button" onclick="switchView('forgot')" class="auth-link" style="font-size: 13px; font-weight: 500;">Forgot password?</button>
+              </div>
+              <input type="password" id="login-password" class="field-input" placeholder="Enter your password" required autocomplete="current-password">
+            </div>
+
+            <button type="submit" id="login-submit-btn" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 4px;">
+              Sign in
+            </button>
+          </form>
+
+          <div class="auth-switch-row">
+            <span>New to MyoMotion?</span>
+            <button type="button" onclick="switchView('register')" class="auth-link">Create account</button>
+          </div>
+        </section>
+
+        <!-- 2. REGISTER VIEW -->
+        <section id="register-view" style="display: none;">
+          <div style="margin-bottom: 18px;">
+            <h2 class="auth-title">Create clinician account</h2>
+            <p class="auth-sub">A 6-digit verification code will be sent via Resend.</p>
+          </div>
+
+          <form id="register-form" class="auth-form">
+            <div class="input-group">
+              <label for="reg-username" class="input-label">Full name or identifier</label>
+              <input type="text" id="reg-username" class="field-input" placeholder="Dr. Faris" required autocomplete="name">
+            </div>
+
+            <div class="input-group">
+              <label for="reg-email" class="input-label">Email address</label>
+              <input type="email" id="reg-email" class="field-input" placeholder="name@domain.com" required autocomplete="email">
+            </div>
+
+            <div class="input-group">
+              <label for="reg-password" class="input-label">Password (8+ chars, upper, lower, number, symbol)</label>
+              <input type="password" id="reg-password" class="field-input" placeholder="Create a strong password" required autocomplete="new-password">
+              <div class="strength-meter">
+                <div id="reg-strength-bar" class="strength-bar"></div>
+              </div>
+              <div id="reg-strength-text" class="strength-text"></div>
+            </div>
+
+            <button type="submit" id="reg-submit-btn" class="btn btn-primary btn-lg" style="width: 100%;">
+              Continue
+            </button>
+          </form>
+
+          <div class="auth-switch-row">
+            <span>Already have an account?</span>
+            <button type="button" onclick="switchView('login')" class="auth-link">Sign in</button>
+          </div>
+        </section>
+
+        <!-- 3. OTP VERIFICATION VIEW -->
+        <section id="otp-view" style="display: none;">
+          <div style="margin-bottom: 18px;">
+            <h2 class="auth-title">Verify identity</h2>
+            <p class="auth-sub">
+              Enter the 6-digit code sent to <strong id="otp-target-email" style="color: var(--ink);"></strong>.
+            </p>
+          </div>
+
+          <form id="otp-form" class="auth-form">
+            <input type="hidden" id="otp-input" value="">
+            <div class="otp-grid" id="otp-boxes" aria-label="6-digit verification code">
+              <input class="otp-cell" type="text" inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="Digit 1" required>
+              <input class="otp-cell" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 2" required>
+              <input class="otp-cell" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 3" required>
+              <input class="otp-cell" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 4" required>
+              <input class="otp-cell" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 5" required>
+              <input class="otp-cell" type="text" inputmode="numeric" maxlength="1" aria-label="Digit 6" required>
+            </div>
+
+            <button type="submit" id="otp-submit-btn" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 4px;">
+              Activate &amp; enter
+            </button>
+
+            <button type="button" id="resend-otp-btn" class="btn" style="width: 100%;">
+              Resend verification code
+            </button>
+          </form>
+
+          <div class="auth-switch-row">
+            <button type="button" onclick="switchView('login')" class="auth-link" style="color: var(--ink-2);">&larr; Cancel and return</button>
+          </div>
+        </section>
+
+        <!-- 4. FORGOT PASSWORD VIEW -->
+        <section id="forgot-view" style="display: none;">
+          <div style="margin-bottom: 18px;">
+            <h2 class="auth-title">Password recovery</h2>
+            <p class="auth-sub">Enter your registered email to receive a 6-digit recovery code.</p>
+          </div>
+
+          <form id="forgot-form" class="auth-form">
+            <div class="input-group">
+              <label for="forgot-email" class="input-label">Email address</label>
+              <input type="email" id="forgot-email" class="field-input" placeholder="name@domain.com" required autocomplete="email">
+            </div>
+
+            <button type="submit" id="forgot-submit-btn" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 4px;">
+              Send recovery code
+            </button>
+          </form>
+
+          <div class="auth-switch-row">
+            <button type="button" onclick="switchView('login')" class="auth-link">&larr; Back to sign in</button>
+          </div>
+        </section>
+
+        <!-- 5. RESET PASSWORD VIEW -->
+        <section id="reset-view" style="display: none;">
+          <div style="margin-bottom: 18px;">
+            <h2 class="auth-title">Set new password</h2>
+            <p class="auth-sub">Confirm your 6-digit code and choose a new password.</p>
+          </div>
+
+          <form id="reset-form" class="auth-form">
+            <input type="hidden" id="reset-email-hidden">
+
+            <div class="input-group">
+              <label for="reset-otp-code" class="input-label">6-digit recovery code</label>
+              <input type="text" id="reset-otp-code" class="field-input mono" maxlength="6" inputmode="numeric" placeholder="123456" required>
+            </div>
+
+            <div class="input-group">
+              <label for="reset-new-password" class="input-label">New password</label>
+              <input type="password" id="reset-new-password" class="field-input" placeholder="8+ chars, upper, lower, number, symbol" required autocomplete="new-password">
+              <div class="strength-meter">
+                <div id="reset-strength-bar" class="strength-bar"></div>
+              </div>
+              <div id="reset-strength-text" class="strength-text"></div>
+            </div>
+
+            <button type="submit" id="reset-submit-btn" class="btn btn-primary btn-lg" style="width: 100%; margin-top: 4px;">
+              Save password
+            </button>
+          </form>
+
+          <div class="auth-switch-row">
+            <button type="button" onclick="switchView('login')" class="auth-link">&larr; Cancel</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="login-bottom-bar">
+      <span>&copy; <span id="copyright-year">2026</span> MyoMotion Clinical Systems</span>
+      <a href="/privacy">Privacy Policy</a>
+    </footer>
   </div>
 
-  <div id="toast-container"></div>
-
-  <!-- Header Bar -->
-  <header style="width: 100%; margin: 0; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center;">
-    <div style="display: flex; align-items: center; gap: 10px;">
-      <img src="/favicon.svg" alt="MyoMotion Logo" style="width: 28px; height: 28px; border-radius: 7px;">
-      <span style="font-size: 14px; font-weight: 800; letter-spacing: -0.01em;">MYOMOTION MEDICAL</span>
-    </div>
-    <button id="theme-toggle-btn" class="liquid-btn" style="padding: 6px 12px; font-size: 12px;">Theme</button>
-  </header>
-
-  <!-- Login Modal -->
-  <main style="display: flex; justify-content: center; align-items: center; flex: 1; padding: 16px;">
-    <div class="liquid-glass liquid-glass-modal" style="width: 100%; max-width: 460px; padding: 34px 30px;">
-      
-      <!-- 1. SIGN IN VIEW -->
-      <section id="login-view">
-        <h1 style="font-size: 22px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 6px;">Clinician Sign In</h1>
-        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 22px;">Access the real-time neuromuscular rehabilitation console.</p>
-
-        <form id="login-form">
-          <div class="input-group">
-            <label for="login-email" class="input-label">Email Address or Username</label>
-            <input type="text" id="login-email" class="liquid-input" placeholder="clinician@mail.flowkraft.xyz" required autocomplete="email">
-          </div>
-
-          <div class="input-group" style="margin-bottom: 22px;">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <label for="login-password" class="input-label">Password</label>
-              <a href="#" onclick="switchView('forgot'); return false;" style="font-size: 12px; color: var(--apple-blue); text-decoration: none;">Forgot?</a>
-            </div>
-            <input type="password" id="login-password" class="liquid-input" placeholder="••••••••••••" required autocomplete="current-password">
-          </div>
-
-          <button type="submit" id="login-submit-btn" class="liquid-btn liquid-btn-primary" style="width: 100%; padding: 12px; font-size: 14px;">
-            Sign In
-          </button>
-        </form>
-
-        <div style="margin-top: 22px; text-align: center; font-size: 13px; color: var(--text-secondary);">
-          New to MyoMotion? <a href="#" onclick="switchView('register'); return false;" style="color: var(--apple-blue); font-weight: 600; text-decoration: none;">Create Account</a>
-        </div>
-      </section>
-
-      <!-- 2. REGISTER VIEW -->
-      <section id="register-view" style="display: none;">
-        <h1 style="font-size: 22px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 6px;">Create Clinician Account</h1>
-        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 20px;">A 6-digit verification code will be sent via Resend.</p>
-
-        <form id="register-form">
-          <div class="input-group">
-            <label for="reg-username" class="input-label">Full Name / Identifier</label>
-            <input type="text" id="reg-username" class="liquid-input" placeholder="Dr. Faris" required>
-          </div>
-
-          <div class="input-group">
-            <label for="reg-email" class="input-label">Email Address</label>
-            <input type="email" id="reg-email" class="liquid-input" placeholder="name@domain.com" required autocomplete="email">
-          </div>
-
-          <div class="input-group" style="margin-bottom: 22px;">
-            <label for="reg-password" class="input-label">Password (Min 8 chars, Upper, Lower, Number, Symbol)</label>
-            <input type="password" id="reg-password" class="liquid-input" placeholder="••••••••••••" required autocomplete="new-password">
-            <div class="strength-meter">
-              <div id="reg-strength-bar" class="strength-bar"></div>
-            </div>
-            <div id="reg-strength-text" class="strength-text"></div>
-          </div>
-
-          <button type="submit" id="reg-submit-btn" class="liquid-btn liquid-btn-primary" style="width: 100%; padding: 12px; font-size: 14px;">
-            Continue
-          </button>
-        </form>
-
-        <div style="margin-top: 20px; text-align: center; font-size: 13px; color: var(--text-secondary);">
-          Already have an account? <a href="#" onclick="switchView('login'); return false;" style="color: var(--apple-blue); font-weight: 600; text-decoration: none;">Sign In</a>
-        </div>
-      </section>
-
-      <!-- 3. OTP VERIFICATION VIEW -->
-      <section id="otp-view" style="display: none;">
-        <h1 style="font-size: 22px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 8px;">Verify Identity</h1>
-        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 20px;">
-          Enter the 6-digit code dispatched to <strong id="otp-target-email" style="color: var(--text-primary);"></strong>.
-        </p>
-
-        <form id="otp-form">
-          <div class="input-group" style="margin-bottom: 22px;">
-            <input type="text" id="otp-input" class="liquid-input" maxlength="6" placeholder="123456" 
-                   style="text-align: center; font-size: 26px; font-weight: 800; letter-spacing: 0.3em; font-family: monospace;" required autocomplete="one-time-code">
-          </div>
-
-          <button type="submit" id="otp-submit-btn" class="liquid-btn liquid-btn-primary" style="width: 100%; padding: 12px; font-size: 14px; margin-bottom: 10px;">
-            Activate &amp; Enter
-          </button>
-
-          <button type="button" id="resend-otp-btn" class="liquid-btn" style="width: 100%; padding: 10px; font-size: 12px;">
-            Resend Verification Code
-          </button>
-        </form>
-
-        <div style="margin-top: 18px; text-align: center; font-size: 13px;">
-          <a href="#" onclick="switchView('login'); return false;" style="color: var(--text-tertiary); text-decoration: none;">&larr; Cancel</a>
-        </div>
-      </section>
-
-      <!-- 4. FORGOT PASSWORD VIEW -->
-      <section id="forgot-view" style="display: none;">
-        <h1 style="font-size: 22px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 8px;">Password Recovery</h1>
-        <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 20px;">Enter your registered email to receive a recovery code.</p>
-
-        <form id="forgot-form">
-          <div class="input-group" style="margin-bottom: 22px;">
-            <label for="forgot-email" class="input-label">Email Address</label>
-            <input type="email" id="forgot-email" class="liquid-input" placeholder="name@domain.com" required autocomplete="email">
-          </div>
-
-          <button type="submit" id="forgot-submit-btn" class="liquid-btn liquid-btn-primary" style="width: 100%; padding: 12px; font-size: 14px;">
-            Send Recovery Code
-          </button>
-        </form>
-
-        <div style="margin-top: 18px; text-align: center; font-size: 13px;">
-          <a href="#" onclick="switchView('login'); return false;" style="color: var(--apple-blue); font-weight: 600; text-decoration: none;">&larr; Back to Login</a>
-        </div>
-      </section>
-
-      <!-- 5. RESET PASSWORD VIEW -->
-      <section id="reset-view" style="display: none;">
-        <h1 style="font-size: 22px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 16px;">Set New Password</h1>
-
-        <form id="reset-form">
-          <input type="hidden" id="reset-email-hidden">
-
-          <div class="input-group">
-            <label for="reset-otp-code" class="input-label">6-Digit Code</label>
-            <input type="text" id="reset-otp-code" class="liquid-input" maxlength="6" placeholder="123456" required>
-          </div>
-
-          <div class="input-group" style="margin-bottom: 22px;">
-            <label for="reset-new-password" class="input-label">New Password</label>
-            <input type="password" id="reset-new-password" class="liquid-input" placeholder="••••••••••••" required>
-            <div class="strength-meter">
-              <div id="reset-strength-bar" class="strength-bar"></div>
-            </div>
-            <div id="reset-strength-text" class="strength-text"></div>
-          </div>
-
-          <button type="submit" id="reset-submit-btn" class="liquid-btn liquid-btn-primary" style="width: 100%; padding: 12px; font-size: 14px;">
-            Save Password
-          </button>
-        </form>
-
-        <div style="margin-top: 18px; text-align: center; font-size: 13px;">
-          <a href="#" onclick="switchView('login'); return false;" style="color: var(--apple-blue); font-weight: 600; text-decoration: none;">&larr; Cancel</a>
-        </div>
-      </section>
-
-    </div>
-  </main>
-
-  <footer class="footer" style="width: 100%; max-width: none; margin: auto 0 0 0; padding: 20px 24px; border-top: none; justify-content: space-between; gap: 16px;">
-    <div>&copy; <span id="copyright-year">2026</span> MyoMotion Clinical Systems</div>
-    <div class="footer-links">
-      <a href="/privacy">Privacy Policy</a>
-    </div>
-  </footer>
-
-  <script src="/auth.js"></script>
+  <script src="/arm-animation.js?v=6" defer></script>
+  <script src="/auth.js?v=6" defer></script>
 </body>
 </html>

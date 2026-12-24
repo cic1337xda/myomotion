@@ -49,6 +49,7 @@ Pasang pustaka berikut melalui **Arduino Library Manager** (`Sketch -> Include L
    ```text
    [SYSTEM] Device Node MAC: CC7B5C284994
    ```
-2. Log masuk ke papan pemuka web MyoMotion dan pergi ke **Device Settings** (`/settings`).
-3. Masukkan 12-aksara alamat MAC tersebut dan klik **+ Link Sensor Node**.
-4. Buka **Active Rehab** (`/rehab`) — status akan bertukar hijau (**Hardware Connected**). Pilih **Elbow Curl** atau **Wrist Curl** untuk mengaktifkan saluran kinematik ESP32.
+2. Log masuk ke papan pemuka web satu-halaman MyoMotion (`/`) dan klik ikon gear **Settings** (`/#settings`).
+3. Masukkan 12-aksara alamat MAC tersebut, klik **+ Link Sensor Node**, dan tutup modal.
+4. Status pengepala akan bertukar hijau (**Hardware Connected**) dan papan pemuka akan mengaktifkan ESP32 secara automatik daripada mod `IDLE` ke mod pilihan anda (**Elbow Curl** atau **Wrist Curl**).
+5. Anda boleh memantau log `[LIVE]` setiap 500 ms (sudut, EMG, serta status kuaternion `P_mag` / `D_mag`) dalam Arduino Serial Monitor; jika berlaku gangguan kuasa (10 bingkai kuaternion sifar berturut-turut), perisian tegar memulihkan `OPERATION_MODE_IMUPLUS` secara automatik tanpa perlu *reboot*.

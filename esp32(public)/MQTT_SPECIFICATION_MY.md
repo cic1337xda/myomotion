@@ -13,8 +13,9 @@
 * **Protokol:** MQTT v3.1.1 melalui TCP
 * **Port Lalai:** `1892` (dipetakan secara luaran ke port Mosquitto `1883`)
 * **Format ID Klien:** `MyoMotion-Node-<MAC>` (cth: `MyoMotion-Node-CC7B5C284994`, heksadesimal huruf besar tanpa titik bertindih)
-* **Kadar Telemetri:** Pemasa `millis()` tidak menyekat pada **20 Hz (setiap 50 ms)**, `QoS 0`
+* **Kadar Telemetri:** Pemasa `millis()` tidak menyekat pada **20 Hz (setiap 50 ms)**, `QoS 0` dengan kawalan anti-`NaN` `isfinite()` yang ketat untuk JSON sah
 * **Pensampelan Puncak EMG:** Gelung `micros()` berterusan pada **1000 Hz** semasa kalibrasi MVC 3-saat
+* **Diagnostik & Auto-Aktif:** ESP32 mencetak log Serial `[LIVE]` setiap 500 ms (kesihatan `P_mag`/`D_mag` + sudut + EMG), backend mencetak log Docker `[MQTT DATA <MAC>]` setiap 1 saat, dan papan pemuka web menghantar `mode:elbow`/`mode:wrist` secara automatik apabila nod dalam talian masih berada di mod `IDLE`
 
 ---
 
@@ -81,8 +82,8 @@
 
 | Muatan Arahan | Tindakan Pada ESP32 |
 | :--- | :--- |
-| `mode:elbow` | Aktifkan mod Elbow Curl &amp; sifarkan rujukan sudut |
-| `mode:wrist` | Aktifkan mod Wrist Curl (Sagital 1-DoF) &amp; sifarkan rujukan sudut |
+| `mode:elbow` | Aktifkan mod Elbow Curl nyahganding pulas (hayunan paksi tulang) &amp; sifarkan rujukan (10x cubaan kuaternion sah) |
+| `mode:wrist` | Aktifkan mod Wrist Curl nyahganding pulas (pic sagital 1-DoF bertanda) &amp; sifarkan rujukan (10x cubaan kuaternion sah) |
 | `mode:idle` / `stop` | Nyahaktifkan saluran kinematik kembali ke mod `IDLE` |
 | `tare` / `zero` | Sifarkan semula ofset kuaternion sendi aktif (`0.0°`) |
 | `elbow:min` | Simpan sudut siku semasa sebagai had Lurus (`Min`) |

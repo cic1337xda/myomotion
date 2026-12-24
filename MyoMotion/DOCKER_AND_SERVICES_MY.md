@@ -16,8 +16,8 @@ Semua perkhidmatan dijalankan di dalam rangkaian jambatan luaran sepunya **`pwn2
 | :--- | :--- | :--- | :---: | :---: | :--- |
 | `db` | `myomotion_db` | `postgres:15-alpine` | `5455` | `5432` | Storan hubungan (`PGTZ=Asia/Kuala_Lumpur`, semakan `pg_isready`) |
 | `mqtt` | `myomotion_mqtt` | `eclipse-mosquitto:latest` | `1892` / `9002` | `1883` / `9001` | Broker MQTT TCP &amp; pendengar WebSockets |
-| `backend` | `myomotion_backend` | `./backend` (`appuser` bukan-root) | `8840` | `8000` | REST FastAPI, jambatan WebSocket, pekerja Paho-MQTT |
-| `frontend` | `myomotion_frontend` | `./frontend` (`nginx:alpine`) | `8841` | `80` | Penghalaan URL bersih (`/rehab`, `/settings`, `/history`) &amp; proksi terbalik |
+| `backend` | `myomotion_backend` | `./backend` (`appuser` bukan-root) | `8840` | `8000` | REST FastAPI, jambatan WebSocket, pekerja Paho-MQTT + log telemetri langsung 1 Hz |
+| `frontend` | `myomotion_frontend` | `./frontend` (`nginx:alpine`) | `8841` | `80` | Studio 3D satu-halaman (`/`), ubah hala laluan lama (`/rehab`, `/history`, `/settings`), `/login`, &amp; proksi terbalik |
 
 ---
 

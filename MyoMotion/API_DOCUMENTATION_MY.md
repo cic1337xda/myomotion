@@ -63,7 +63,7 @@ Arahan disokong: `tare`, `baseline`, `calibrate`, `reset`, `elbow:min`, `elbow:m
 
 | Kaedah | Titik Akhir | Akses | Penerangan |
 | :--- | :--- | :---: | :--- |
-| `POST` | `/api/rehab/session/start` | Kuki | Memulakan sesi (`target_joint`: `elbow` \| `wrist`) &amp; hantar arahan mod |
+| `POST` | `/api/rehab/session/start` | Kuki | Memulakan sesi (`target_joint`: `elbow` \| `wrist`, `patient_name` lalai `"Self"`) &amp; hantar arahan mod |
 | `POST` | `/api/rehab/session/stop` | Kuki | Menyimpan ROM (`max_flexion_deg`, `max_extension_deg`), `%MVC`, `reps_count`, `duration_seconds` |
 | `GET` | `/api/rehab/history` | Kuki | Memulangkan rekod sejarah pengguna (pilihan `?joint=elbow\|wrist&limit=25`) |
 | `GET` | `/api/rehab/session/{id}` | Kuki | Memulangkan butiran satu sesi (pemilikan disemak) |
@@ -74,6 +74,6 @@ Arahan disokong: `tare`, `baseline`, `calibrate`, `reset`, `elbow:min`, `elbow:m
 ## ⚡ 5. Telemetri Langsung (`/api/telemetry` &amp; `/ws/telemetry`)
 
 * **`GET /api/telemetry/live/{mac}`:** Gambar serta-merta keadaan MQTT yang disimpan dalam memori.
-* **`WS /ws/telemetry`:** Menolak peristiwa JSON masa nyata terus ke pelayar:
+* **`WS /ws/telemetry`:** Menolak peristiwa JSON masa nyata terus ke pelayar (backend turut mencatat ringkasan telemetri `[MQTT DATA <MAC>]` setiap 1 saat serta amaran `[MQTT WARN]` dalam log kontena):
   * `{"type": "device_status", "mac": "...", "is_online": true, "timestamp": "..."}`
   * `{"type": "telemetry", "mac": "...", "data": { ... }}`

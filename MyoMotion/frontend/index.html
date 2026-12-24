@@ -1,25 +1,26 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-radius="soft">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MyoMotion — Clinical Biomechanics & Neuromuscular Rehabilitation</title>
-  <meta name="description" content="Advanced upper-limb neuromuscular rehabilitation platform tracking elbow & wrist kinematics coupled with real-time sEMG biofeedback.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>MyoMotion — Upper-Limb Rehabilitation Studio</title>
+  <meta name="description" content="Full-screen 3D upper-limb elbow and wrist rehabilitation studio with floating telemetry bubbles and live MyoWare 2.0 sEMG biofeedback.">
+  <meta name="theme-color" content="#141210">
   <link rel="canonical" href="https://myomotion.flowkraft.xyz/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="MyoMotion — Clinical Biomechanics & Neuromuscular Rehabilitation">
-  <meta property="og:description" content="Advanced upper-limb neuromuscular rehabilitation platform tracking elbow & wrist kinematics coupled with real-time sEMG biofeedback.">
+  <meta property="og:title" content="MyoMotion — Upper-Limb Rehabilitation Studio">
+  <meta property="og:description" content="Full-screen 3D upper-limb biomechanics simulation and MyoWare 2.0 sEMG biofeedback studio.">
   <meta property="og:url" content="https://myomotion.flowkraft.xyz/">
   <meta property="og:image" content="https://myomotion.flowkraft.xyz/og-preview.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="MyoMotion — Clinical Biomechanics & Neuromuscular Rehabilitation">
-  <meta name="twitter:description" content="Upper-limb elbow & wrist curl rehabilitation platform with MyoWare 2.0 sEMG biofeedback.">
+  <meta name="twitter:title" content="MyoMotion — Upper-Limb Rehabilitation Studio">
+  <meta name="twitter:description" content="Real-time 3D upper-limb elbow and wrist rehabilitation studio with MyoWare 2.0 sEMG biofeedback.">
   <meta name="twitter:image" content="https://myomotion.flowkraft.xyz/og-preview.png">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="stylesheet" href="/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" defer></script>
+  <link rel="stylesheet" href="/style.css?v=7">
 
-  <!-- Structured Data: Clinical Application & Organization + BreadcrumbList -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -39,206 +40,373 @@
       {
         "@type": "BreadcrumbList",
         "itemListElement": [
-          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://myomotion.flowkraft.xyz/" }
+          { "@type": "ListItem", "position": 1, "name": "Studio", "item": "https://myomotion.flowkraft.xyz/" }
         ]
       }
     ]
   }
   </script>
 </head>
-<body class="dark">
+<body class="dark rehab-cinema-body">
+  <a class="skip-link" href="#rehab-history-sheet">Skip to session history</a>
+  <div class="rehab-atmosphere" aria-hidden="true"></div>
+  <div id="toast-container" aria-live="polite"></div>
 
-  <!-- Ambient Optical Glow Background -->
-  <div class="ambient-glow">
-    <div class="ambient-sphere sphere-blue"></div>
-    <div class="ambient-sphere sphere-green"></div>
-  </div>
+  <!-- ====================================================================== -->
+  <!-- FLOATING LIQUID-GLASS BUBBLE HEADER (SINGLE-PAGE STUDIO)               -->
+  <!-- ====================================================================== -->
+  <header class="floating-header">
+    <!-- Left Bubble: Brand + Live ESP32 Status (Clicks to open Settings Bubble) -->
+    <div class="bubble-cluster">
+      <a href="/" class="brand-bubble">
+        <img src="/favicon.svg" alt="MyoMotion" class="brand-mark">
+        <span>MyoMotion</span>
+      </a>
+      <span class="bubble-divider" aria-hidden="true"></span>
+      <button type="button" id="header-node-chip" class="bubble-status-chip" style="cursor:pointer;" title="Manage ESP32 sensor nodes">
+        <span id="device-status-dot" class="status-dot offline"></span>
+        <span id="device-status-text">Checking Node...</span>
+      </button>
+    </div>
 
-  <!-- Toast Notification Hub -->
-  <div id="toast-container"></div>
+    <!-- Center Icon Bubble Dock: Live 3D · History · Settings Modal -->
+    <nav class="bubble-cluster" aria-label="Studio Navigation">
+      <button type="button" id="nav-live-btn" class="nav-bubble active" data-tip="Live 3D Studio" aria-label="Live 3D Studio">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
+      </button>
+      <button type="button" id="nav-history-btn" class="nav-bubble" data-tip="Session History" aria-label="Session History">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-6M6 20V10M18 20V4"></path></svg>
+      </button>
+      <button type="button" id="nav-settings-btn" class="nav-bubble" data-tip="Device Settings" aria-label="Device Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+      </button>
+    </nav>
 
-  <div class="app-layout">
-    <!-- Floating Liquid Glass Sidebar -->
-    <aside class="sidebar liquid-glass">
-      <div>
-        <div class="sidebar-brand">
-          <div class="brand-header">
-            <img src="/favicon.svg" alt="MyoMotion Logo" class="brand-logo">
+    <!-- Right Bubble Cluster: Theme, User & Logout -->
+    <div class="bubble-cluster">
+      <button type="button" id="theme-toggle-btn" class="nav-bubble" data-tip="Switch Theme" aria-label="Switch light or dark theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path></svg>
+      </button>
+      <span class="bubble-divider" aria-hidden="true"></span>
+      <span id="sidebar-user-avatar" class="user-avatar" style="width:26px;height:26px;font-size:11px;" title="Signed-in clinician">M</span>
+      <span id="sidebar-user-name" style="display:none;"></span>
+      <span id="sidebar-user-role" style="display:none;"></span>
+      <button type="button" id="sidebar-logout-btn" class="nav-bubble danger" data-tip="Sign Out" aria-label="Sign out">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="rehab-cinema-page">
+    <!-- ==================================================================== -->
+    <!-- LAYER 1: FIXED FULL-SCREEN 3D ARM & WRIST (SHRINKS ON SCROLL!)       -->
+    <!-- ==================================================================== -->
+    <div class="hero-3d-viewport">
+      <div id="hero-3d-frame" class="hero-3d-frame">
+        <div id="arm-simulation-canvas" class="stage-canvas-host" data-variant="fullscreen" role="img" aria-label="Full-screen interactive 3D anatomical arm and wrist visualizer"></div>
+      </div>
+    </div>
+
+    <!-- ==================================================================== -->
+    <!-- LAYER 2: 100vh FLOATING GLASS BUBBLES AROUND THE 3D ARM              -->
+    <!-- ==================================================================== -->
+    <section id="rehab-hud-layer" class="rehab-hud-layer" aria-label="Live rehabilitation HUD">
+      <!-- LEFT FLOATING BUBBLE COLUMN -->
+      <div class="hud-col-left">
+        <!-- Bubble 1: Mode Switcher + Live Joint Angle -->
+        <div class="hud-bubble">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <h1 style="font-size:13px;font-weight:600;color:var(--ink-2);">Active Rehab</h1>
+            <span id="stage-phase-label" class="user-role-badge">Extended</span>
+          </div>
+
+          <div class="segmented-control" style="width:100%;display:grid;grid-template-columns:1fr 1fr;" role="tablist" aria-label="Exercise mode">
+            <button type="button" class="segmented-option active" style="justify-content:center;" data-mode="elbow" role="tab" aria-selected="true">Elbow Curl</button>
+            <button type="button" class="segmented-option" style="justify-content:center;" data-mode="wrist" role="tab" aria-selected="false">Wrist Curl</button>
+          </div>
+
+          <div class="hud-angle-hero" style="margin-top:2px;">
             <div>
-              <div class="brand-title">MyoMotion</div>
-              <div class="brand-sub">Clinical Biomechanics</div>
+              <div id="hud-primary-angle-label" class="metric-label">Elbow Flexion Angle</div>
+              <div id="hud-primary-angle" class="hud-angle-big" style="color:var(--accent);margin-top:3px;">0.0°</div>
             </div>
+            <span id="stage-rom-pct" class="user-role-badge badge-bio mono">0%</span>
           </div>
+
+          <div class="progress-bar-track">
+            <div id="hud-rom-bar" class="progress-bar-fill"></div>
+          </div>
+          <div id="hud-secondary-angle" class="metric-sub mono">0° &rarr; 120°</div>
         </div>
 
-        <nav class="sidebar-nav" aria-label="Main Navigation">
-          <a href="/" class="nav-item active">
-            <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-              <polyline points="9 22 9 12 15 12 15 22"></polyline>
-            </svg>
-            <span>Overview</span>
-          </a>
+        <!-- Bubble 2: Muscle Effort + Reps + Session Recording -->
+        <div class="hud-bubble">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span class="metric-label">Muscle Effort (%MVC)</span>
+            <span id="hud-mvc-peak" class="user-role-badge badge-warn mono">MVC: 0</span>
+          </div>
 
-          <a href="/rehab" class="nav-item">
-            <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
-            </svg>
-            <span>Active Rehab</span>
-          </a>
+          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;">
+            <span id="hud-emg-percent" class="hud-stat-big" style="color:var(--bio);">0%</span>
+            <span id="hud-emg-raw" class="metric-sub mono">ADC: 0</span>
+          </div>
+          <div class="progress-bar-track">
+            <div id="hud-emg-bar" class="progress-bar-fill bio"></div>
+          </div>
 
-          <a href="/history" class="nav-item">
-            <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 20v-6M6 20V10M18 20V4"></path>
-            </svg>
-            <span>History & Analytics</span>
-          </a>
+          <div class="hud-stat-row">
+            <div>
+              <div class="metric-label">Repetitions</div>
+              <div id="hud-rep-status" class="metric-sub" style="margin-top:2px;max-width:190px;">Ready to record</div>
+            </div>
+            <div id="hud-reps-count" class="hud-stat-big">0</div>
+          </div>
 
-          <a href="/settings" class="nav-item">
-            <svg class="nav-svg" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="3"></circle>
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-            </svg>
-            <span>Device Settings</span>
-          </a>
-        </nav>
+          <!-- Compact Recording Controls -->
+          <div style="display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:1px solid var(--line);">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <input type="text" id="session-patient-name" class="field-input field-input-sm" value="Self" placeholder="Patient name" aria-label="Subject or patient name" style="flex:1;min-width:0;">
+              <div id="session-timer-chip" class="timer-chip" aria-label="Session duration">
+                <span class="rec-dot"></span>
+                <span id="session-timer">00:00</span>
+              </div>
+            </div>
+
+            <button type="button" id="session-start-btn" onclick="startSession()" class="btn btn-bio" style="width:100%;">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+              <span>Start Recording</span>
+            </button>
+
+            <button type="button" id="session-stop-btn" onclick="stopSession()" class="btn btn-danger" style="display:none;width:100%;">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"></rect></svg>
+              <span>Finish &amp; Save Session</span>
+            </button>
+          </div>
+        </div>
       </div>
 
-      <!-- User Info & Theme Controls -->
-      <div class="sidebar-footer">
-        <div class="user-card">
-          <div class="user-row">
-            <div class="user-meta">
-              <span id="sidebar-user-name" class="user-name">Loading...</span>
-              <span id="sidebar-user-role" class="user-role-badge">Physio</span>
+      <!-- RIGHT FLOATING BUBBLE COLUMN -->
+      <div class="hud-col-right">
+        <!-- Bubble 3: Live sEMG Oscilloscope -->
+        <div class="hud-bubble">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span class="metric-label" style="font-weight:600;color:var(--ink);">sEMG Waveform</span>
+            <span id="stage-mode-badge" class="user-role-badge">Bicep Curl</span>
+          </div>
+          <canvas id="emg-oscilloscope" width="320" height="112" style="height:112px;" role="img" aria-label="Live electromyography waveform"></canvas>
+        </div>
+
+        <!-- Bubble 4: Calibration Bubble Dock (All Hardware Commands) -->
+        <div class="hud-bubble">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span class="metric-label" style="font-weight:600;color:var(--ink);">Calibration</span>
+          </div>
+
+          <div class="bubble-btn-grid">
+            <button type="button" onclick="dispatchCommand('tare')" class="bubble-pill-btn">Tare 0°</button>
+            <button type="button" onclick="dispatchCommand('baseline')" class="bubble-pill-btn">Baseline 0%</button>
+            <button type="button" onclick="dispatchCommand('calibrate')" class="bubble-pill-btn primary">Calibrate MVC</button>
+            <button type="button" onclick="dispatchCommand('reset')" class="bubble-pill-btn danger">Reset MVC</button>
+          </div>
+
+          <!-- Elbow ROM Calibration Bubble Section -->
+          <div id="elbow-rom-calibration" style="display:flex;flex-direction:column;gap:7px;padding-top:9px;border-top:1px solid var(--line);">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <span class="metric-label">Elbow ROM</span>
+              <span id="elbow-rom-bounds" class="mono" style="font-size:11.5px;font-weight:600;color:var(--ink);">0.0° &rarr; 120.0°</span>
+            </div>
+            <div class="bubble-btn-grid">
+              <button type="button" onclick="dispatchCommand('elbow:min')" class="bubble-pill-btn warn">Set Min</button>
+              <button type="button" onclick="dispatchCommand('elbow:max')" class="bubble-pill-btn bio">Set Max</button>
+              <button type="button" onclick="dispatchCommand('elbow:reset')" class="bubble-pill-btn">Reset</button>
             </div>
           </div>
-          <div style="display: flex; gap: 8px;">
-            <button id="theme-toggle-btn" class="liquid-btn" style="flex: 1; padding: 6px 10px; font-size: 11px;">Theme</button>
-            <button id="sidebar-logout-btn" class="liquid-btn liquid-btn-danger" style="padding: 6px 10px; font-size: 11px;">Logout</button>
+
+          <!-- Wrist ROM Calibration Bubble Section -->
+          <div id="wrist-rom-calibration" style="display:none;flex-direction:column;gap:7px;padding-top:9px;border-top:1px solid var(--line);">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+              <span class="metric-label">Wrist ROM</span>
+              <span id="wrist-rom-bounds" class="mono" style="font-size:11.5px;font-weight:600;color:var(--ink);">-40.0° &rarr; +40.0°</span>
+            </div>
+            <div class="bubble-btn-grid">
+              <button type="button" onclick="dispatchCommand('wrist:bottom')" class="bubble-pill-btn warn">Set Bottom</button>
+              <button type="button" onclick="dispatchCommand('wrist:top')" class="bubble-pill-btn bio">Set Top</button>
+              <button type="button" onclick="dispatchCommand('wrist:reset')" class="bubble-pill-btn">Reset</button>
+            </div>
           </div>
         </div>
       </div>
-    </aside>
 
-    <!-- Main Content Stream -->
-    <main class="main-content">
-      <!-- Breadcrumb & Top Bar -->
-      <header class="top-header liquid-glass">
-        <div>
-          <nav class="breadcrumbs" aria-label="Breadcrumb">
-            <a href="/">Home</a>
-            <span>/</span>
-            <span class="current">Overview</span>
-          </nav>
-          <h1 class="page-title">Biomechanical Rehabilitation Command</h1>
+      <!-- BOTTOM FLOATING DOCK -->
+      <div class="rehab-bottom-dock">
+        <div class="floating-pill-bar">
+          <button type="button" id="demo-toggle-btn" class="bubble-pill-btn" title="Preview live 3D arm & wrist animation without hardware">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
+            <span id="demo-toggle-label">Live Demo</span>
+          </button>
+          <button type="button" id="reset-cam-btn" class="bubble-pill-btn" title="Reset 3D camera angle">
+            Reset View
+          </button>
+          <span style="font-size:11px;color:var(--ink-3);padding:0 6px;">Drag to rotate</span>
         </div>
 
-        <div class="header-actions">
-          <div class="status-pill">
-            <div id="device-status-dot" class="status-dot offline"></div>
-            <span id="device-status-text">Checking Node...</span>
+        <button type="button" id="scroll-to-history-btn" class="scroll-cue-btn">
+          <span>Session History</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================================================================== -->
+    <!-- LAYER 3: RISING CLINICAL HISTORY SHEET (REVEALS AS 3D ARM SHRINKS!)  -->
+    <!-- ==================================================================== -->
+    <main id="rehab-history-sheet" class="history-sheet-wrap">
+      <div class="sheet-glass-shell">
+        <!-- Compact Live Telemetry Mini Bar + Back-to-3D Button -->
+        <div class="sheet-mini-bar">
+          <div class="sheet-mini-metrics">
+            <span style="display:inline-flex;align-items:center;gap:7px;">
+              <span class="kinetic-dot"></span>
+              <strong id="mini-mode">Bicep Curl</strong>
+            </span>
+            <span>Angle <strong id="mini-angle" class="mono">0.0°</strong></span>
+            <span>Effort <strong id="mini-emg" class="mono" style="color:var(--bio);">0%</strong></span>
+            <span>Reps <strong id="mini-reps" class="mono">0</strong></span>
+            <span>Time <strong id="mini-timer" class="mono">00:00</strong></span>
           </div>
-          <a href="/rehab" class="liquid-btn liquid-btn-primary">Start Therapy &rarr;</a>
-        </div>
-      </header>
 
-      <!-- High-Level Metric Tiles -->
-      <section class="stats-grid">
-        <div class="stat-card liquid-glass">
-          <div class="stat-header">
-            <span class="stat-label">Total Sessions</span>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--apple-blue)" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+          <button type="button" id="scroll-to-top-btn" class="btn btn-sm">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>
+            <span>Expand 3D Arm</span>
+          </button>
+        </div>
+
+        <!-- 3 Live Archive KPI Summary Tiles -->
+        <section class="kpi-grid kpi-grid-3" aria-label="Archive summary">
+          <div class="surface-card kpi-card">
+            <span class="kpi-label">Total sessions</span>
+            <div id="hist-stat-sessions" class="kpi-value">0</div>
           </div>
-          <div id="overview-total-sessions" class="stat-value">0</div>
-          <div class="stat-sub">Archived therapy sessions</div>
-        </div>
-
-        <div class="stat-card liquid-glass">
-          <div class="stat-header">
-            <span class="stat-label">Total Repetitions</span>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--apple-green)" stroke-width="2"><path d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+          <div class="surface-card kpi-card">
+            <span class="kpi-label">Total repetitions</span>
+            <div id="hist-stat-reps" class="kpi-value">0</div>
           </div>
-          <div id="overview-total-reps" class="stat-value">0</div>
-          <div class="stat-sub">Completed joint cycles</div>
-        </div>
-
-        <div class="stat-card liquid-glass">
-          <div class="stat-header">
-            <span class="stat-label">Peak Neuromuscular Effort</span>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--apple-orange)" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
+          <div class="surface-card kpi-card">
+            <span class="kpi-label">Peak effort (%MVC)</span>
+            <div id="hist-stat-mvc" class="kpi-value" style="color:var(--bio);">0%</div>
           </div>
-          <div id="overview-peak-mvc" class="stat-value">0%</div>
-          <div class="stat-sub">Maximum Voluntary Contraction</div>
-        </div>
+        </section>
 
-        <div class="stat-card liquid-glass">
-          <div class="stat-header">
-            <span class="stat-label">Target Kinematics</span>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--apple-purple)" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 14 14"></polyline></svg>
-          </div>
-          <div class="stat-value" style="font-size: 20px;">Elbow &amp; Wrist</div>
-          <div class="stat-sub">Biceps &amp; Forearm Biofeedback</div>
-        </div>
-      </section>
-
-      <!-- Quick Action Cards -->
-      <section style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px;">
-        <!-- Elbow Card -->
-        <article class="liquid-glass" style="padding: 24px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px;">
-          <div>
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-              <span class="user-role-badge" style="background: rgba(0, 122, 255, 0.15); color: var(--apple-blue);">1-DoF Sagittal</span>
-              <span style="font-size: 11px; color: var(--text-tertiary);">Dual BNO055 Fusion</span>
+        <!-- Inline Clinical Session History Table -->
+        <section class="surface-card table-card" aria-label="Clinical session history">
+          <div class="table-toolbar">
+            <h2 style="font-size:15px;font-weight:600;">Session History</h2>
+            <div class="strip-group">
+              <select id="rehab-history-filter" class="field-input field-input-sm" aria-label="Filter sessions by joint" style="width:134px;">
+                <option value="">All joints</option>
+                <option value="elbow">Elbow only</option>
+                <option value="wrist">Wrist only</option>
+              </select>
+              <button type="button" id="rehab-export-csv-btn" class="btn btn-primary btn-sm">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                <span>Export CSV</span>
+              </button>
             </div>
-            <h2 style="font-size: 18px; font-weight: 700; margin-bottom: 8px;">Elbow Joint Flexion / Extension</h2>
-            <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.6;">
-              Monitors humerus-to-forearm relative displacement using orientation quaternions with magnetic interference decoupling, alongside Biceps Brachii sEMG envelope tracking.
-            </p>
           </div>
-          <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--track-border); padding-top: 14px;">
-            <span style="font-size: 12px; font-weight: 600; color: var(--text-primary);">Calibrated Straight &rarr; Max Flex</span>
-            <a href="/rehab" onclick="localStorage.setItem('myomotion_target_mode', 'elbow');" class="liquid-btn liquid-btn-primary" style="padding: 8px 14px; font-size: 12px;">
-              Launch Elbow Mode
-            </a>
-          </div>
-        </article>
 
-        <!-- Wrist Card -->
-        <article class="liquid-glass" style="padding: 24px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px;">
-          <div>
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-              <span class="user-role-badge" style="background: rgba(255, 159, 10, 0.15); color: var(--apple-orange);">1-DoF Sagittal</span>
-              <span style="font-size: 11px; color: var(--text-tertiary);">Direction Vector Pitch</span>
-            </div>
-            <h2 style="font-size: 18px; font-weight: 700; margin-bottom: 8px;">Wrist Curl (Flexion / Extension)</h2>
-            <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.6;">
-              Tracks sagittal Bottom-to-Top wrist curl kinematics with custom ROM boundary calibration, synchronized with Forearm MyoWare 2.0 sEMG biofeedback.
-            </p>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Session ID</th>
+                  <th>Subject / Patient</th>
+                  <th>Date &amp; Time</th>
+                  <th>Joint</th>
+                  <th>Max ROM</th>
+                  <th>Peak sEMG</th>
+                  <th>Reps</th>
+                  <th>Duration</th>
+                  <th class="text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="rehab-history-tbody">
+                <tr>
+                  <td colspan="9" class="text-subtle" style="text-align:center;padding:28px;">Loading clinical session history...</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-          <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--track-border); padding-top: 14px;">
-            <span style="font-size: 12px; font-weight: 600; color: var(--text-primary);">Calibrated Bottom &rarr; Top</span>
-            <a href="/rehab" onclick="localStorage.setItem('myomotion_target_mode', 'wrist');" class="liquid-btn" style="padding: 8px 14px; font-size: 12px;">
-              Launch Wrist Curl
-            </a>
-          </div>
-        </article>
-      </section>
+        </section>
 
-      <!-- Footer -->
-      <footer class="footer">
-        <div>&copy; <span id="copyright-year">2026</span> MyoMotion Clinical Systems &bull; All Rights Reserved</div>
-        <div class="footer-links">
-          <a href="/rehab">Rehab</a>
-          <a href="/history">History</a>
-          <a href="/settings">Settings</a>
-          <a href="/privacy">Privacy Policy</a>
-          <a href="/sitemap.xml">Sitemap</a>
-        </div>
-      </footer>
+        <!-- Minimal Footer -->
+        <footer style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--ink-3);padding:4px 4px 0;">
+          <div>&copy; <span id="copyright-year">2026</span> MyoMotion Clinical Systems</div>
+          <div class="footer-links">
+            <a href="/privacy">Privacy Policy</a>
+          </div>
+        </footer>
+      </div>
     </main>
   </div>
 
-  <script src="/app.js"></script>
+  <!-- ====================================================================== -->
+  <!-- FLOATING SETTINGS BUBBLE MODAL (ESP32 NODES + APPEARANCE)              -->
+  <!-- ====================================================================== -->
+  <div id="settings-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-head">
+        <div class="modal-title-row">
+          <span class="modal-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+          </span>
+          <h2 id="settings-modal-title" class="modal-title">Device Settings</h2>
+        </div>
+        <button type="button" id="close-settings-modal" class="icon-btn" aria-label="Close settings">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="settings-modal-grid">
+        <!-- Left: Pair New ESP32 Node + Appearance -->
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <div class="settings-subcard">
+            <h3 style="font-size:14px;font-weight:600;">Register ESP32 Node</h3>
+            <form id="add-device-form" class="auth-form">
+              <div class="input-group">
+                <label for="add-device-mac" class="input-label">ESP32 MAC address</label>
+                <input type="text" id="add-device-mac" class="field-input mono" placeholder="CC7B5C284994 or CC:7B:5C:28:49:94" required>
+              </div>
+              <div class="input-group">
+                <label for="add-device-name" class="input-label">Device label</label>
+                <input type="text" id="add-device-name" class="field-input" placeholder="Arm Sleeve #1" value="MyoMotion Sensor Node">
+              </div>
+              <button type="submit" class="btn btn-primary" style="width:100%;">Link sensor node</button>
+            </form>
+          </div>
+
+          <div class="settings-subcard">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+              <h3 style="font-size:14px;font-weight:600;">Appearance</h3>
+              <div class="segmented-control" role="group" aria-label="Theme selection">
+                <button type="button" id="btn-theme-light" class="segmented-option">Light</button>
+                <button type="button" id="btn-theme-dark" class="segmented-option active">Dark</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Connected Nodes List -->
+        <div class="settings-subcard" style="min-height:240px;">
+          <h3 style="font-size:14px;font-weight:600;">Connected Nodes</h3>
+          <div id="devices-list-container" style="display:flex;flex-direction:column;gap:8px;">
+            <div class="text-subtle" style="padding:20px;text-align:center;font-size:12.5px;">Loading registered nodes...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/arm-animation.js?v=8" defer></script>
+  <script src="/app.js?v=8" defer></script>
 </body>
 </html>

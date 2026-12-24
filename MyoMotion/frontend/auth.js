@@ -11,15 +11,19 @@ function initTheme() {
   const savedTheme = localStorage.getItem("myomotion_theme") || "dark";
   if (savedTheme === "dark") {
     document.body.classList.add("dark");
+    document.documentElement.classList.add("dark");
   } else {
     document.body.classList.remove("dark");
+    document.documentElement.classList.remove("dark");
   }
 }
 
 function toggleTheme() {
   document.body.classList.toggle("dark");
   const isDark = document.body.classList.contains("dark");
+  document.documentElement.classList.toggle("dark", isDark);
   localStorage.setItem("myomotion_theme", isDark ? "dark" : "light");
+  window.dispatchEvent(new CustomEvent("myomotion:themechange", { detail: { isDark } }));
 }
 
 function showToast(message, type = "success") {
@@ -30,8 +34,8 @@ function showToast(message, type = "success") {
   toast.className = `apple-toast ${type === "success" ? "toast-success" : "toast-error"}`;
 
   const iconSvg = type === "success"
-    ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--apple-green)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="20 6 9 17 4 12"></polyline></svg>`
-    : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--apple-red)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`;
+    ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--bio)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><polyline points="20 6 9 17 4 12"></polyline></svg>`
+    : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>`;
 
   toast.innerHTML = `
     <div style="display:flex; align-items:center;">${iconSvg}</div>
@@ -60,8 +64,8 @@ function evaluatePasswordStrength(password) {
 function updateStrengthMeter(password, barEl, textEl) {
   if (!barEl || !textEl) return;
   const score = evaluatePasswordStrength(password);
-  const colors = ["#E5E7EB", "#FF3B30", "#FF9500", "#34C759", "#0A84FF"];
-  const labels = ["Too weak", "Weak", "Moderate", "Good", "Strong & Secure"];
+  const colors = ["#9e9589", "#b92b27", "#e0a13a", "#38b29a", "#c84b16"];
+  const labels = ["Too weak", "Weak", "Moderate", "Good", "Strong & secure"];
 
   barEl.style.backgroundColor = colors[Math.min(score, 4)];
   barEl.style.width = `${(score / 5) * 100}%`;
@@ -72,23 +76,115 @@ let pendingRegData = null;
 
 function switchView(viewName) {
   const views = ["login-view", "register-view", "otp-view", "forgot-view", "reset-view"];
-  views.forEach(v => {
+  views.forEach((v) => {
     const el = document.getElementById(v);
     if (el) el.style.display = "none";
   });
 
   const activeEl = document.getElementById(`${viewName}-view`);
-  if (activeEl) activeEl.style.display = "block";
+  if (activeEl) {
+    activeEl.style.display = "block";
+    if (viewName === "otp") {
+      const firstCell = document.querySelector("#otp-boxes .otp-cell");
+      if (firstCell) setTimeout(() => firstCell.focus(), 60);
+    }
+  }
+}
+
+function initOtpBoxes() {
+  const cells = Array.from(document.querySelectorAll("#otp-boxes .otp-cell"));
+  const hiddenInput = document.getElementById("otp-input");
+  if (!cells.length || !hiddenInput) return;
+
+  const syncHidden = () => {
+    hiddenInput.value = cells.map((c) => c.value.trim()).join("");
+  };
+
+  cells.forEach((cell, idx) => {
+    cell.addEventListener("input", (e) => {
+      const digits = e.target.value.replace(/\D/g, "");
+      if (digits.length > 1) {
+        digits.split("").slice(0, 6).forEach((d, i) => {
+          if (cells[i]) cells[i].value = d;
+        });
+        syncHidden();
+        const nextIdx = Math.min(digits.length, 5);
+        cells[nextIdx].focus();
+        return;
+      }
+      e.target.value = digits;
+      syncHidden();
+      if (digits && idx < cells.length - 1) {
+        cells[idx + 1].focus();
+      }
+    });
+
+    cell.addEventListener("keydown", (e) => {
+      if (e.key === "Backspace" && !cell.value && idx > 0) {
+        cells[idx - 1].focus();
+        cells[idx - 1].value = "";
+        syncHidden();
+      }
+    });
+
+    cell.addEventListener("paste", (e) => {
+      e.preventDefault();
+      const pasted = (e.clipboardData || window.clipboardData).getData("text").replace(/\D/g, "").slice(0, 6);
+      pasted.split("").forEach((d, i) => {
+        if (cells[i]) cells[i].value = d;
+      });
+      syncHidden();
+      const focusIdx = Math.min(pasted.length, 5);
+      cells[focusIdx].focus();
+    });
+  });
+}
+
+function initSpotlights() {
+  document.querySelectorAll(".spotlight-card").forEach((card) => {
+    card.addEventListener("pointermove", (e) => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty("--mx", `${e.clientX - r.left}px`);
+      card.style.setProperty("--my", `${e.clientY - r.top}px`);
+    });
+  });
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   initTheme();
+  initOtpBoxes();
+  initSpotlights();
 
   const yrEl = document.getElementById("copyright-year");
   if (yrEl) yrEl.textContent = new Date().getFullYear();
 
   const themeBtn = document.getElementById("theme-toggle-btn");
   if (themeBtn) themeBtn.addEventListener("click", toggleTheme);
+
+  // Initialize Full-Bleed 3D Sculpted Upper-Limb Cinema Backdrop
+  if (document.getElementById("login-3d-stage") && window.ArmKinematicsRenderer) {
+    window.loginCinema = new ArmKinematicsRenderer("login-3d-stage", {
+      variant: "cinema",
+      mode: "elbow",
+    });
+
+    const pauseBtn = document.getElementById("cinema-pause-btn");
+    const pauseIcon = document.getElementById("cinema-pause-icon");
+    if (pauseBtn) {
+      let paused = false;
+      pauseBtn.addEventListener("click", () => {
+        paused = !paused;
+        window.loginCinema.setPaused(paused);
+        pauseBtn.setAttribute("aria-pressed", String(paused));
+        pauseBtn.setAttribute("aria-label", paused ? "Resume background animation" : "Pause background animation");
+        if (pauseIcon) {
+          pauseIcon.innerHTML = paused
+            ? `<polygon points="6 4 20 12 6 20 6 4"></polygon>`
+            : `<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>`;
+        }
+      });
+    }
+  }
 
   // 1. Password input meter hooks
   const regPwd = document.getElementById("reg-password");
@@ -130,12 +226,12 @@ document.addEventListener("DOMContentLoaded", () => {
         showToast("Signed in successfully. Redirecting...", "success");
         setTimeout(() => {
           window.location.href = "/";
-        }, 800);
+        }, 700);
       } catch (err) {
         showToast(err.message, "error");
       } finally {
         btn.disabled = false;
-        btn.textContent = "Sign In";
+        btn.textContent = "Sign in";
       }
     });
   }
@@ -156,7 +252,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const btn = document.getElementById("reg-submit-btn");
       btn.disabled = true;
-      btn.textContent = "Sending Verification Code...";
+      btn.textContent = "Sending verification code...";
 
       try {
         const res = await fetch("/api/auth/send-otp", {
@@ -172,7 +268,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const targetEl = document.getElementById("otp-target-email");
         if (targetEl) targetEl.textContent = email;
 
-        showToast("Verification code dispatched via Resend to your inbox!", "success");
+        showToast("Verification code dispatched via Resend to your inbox.", "success");
         switchView("otp");
       } catch (err) {
         showToast(err.message, "error");
@@ -192,6 +288,10 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!pendingRegData) {
         showToast("Session expired. Please restart registration.", "error");
         switchView("register");
+        return;
+      }
+      if (otp.length < 6) {
+        showToast("Please enter all 6 digits of your verification code.", "error");
         return;
       }
 
@@ -214,15 +314,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (!res.ok) throw new Error(data.detail || "Verification failed.");
 
-        showToast("Account activated successfully! Entering MyoMotion...", "success");
+        showToast("Account activated. Entering MyoMotion...", "success");
         setTimeout(() => {
           window.location.href = "/";
-        }, 1000);
+        }, 900);
       } catch (err) {
         showToast(err.message, "error");
       } finally {
         btn.disabled = false;
-        btn.textContent = "Activate & Enter";
+        btn.textContent = "Activate & enter";
       }
     });
   }
@@ -242,12 +342,12 @@ document.addEventListener("DOMContentLoaded", () => {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Failed to resend code.");
-        showToast("New code dispatched!", "success");
+        showToast("New verification code dispatched.", "success");
       } catch (err) {
         showToast(err.message, "error");
       } finally {
         resendBtn.disabled = false;
-        resendBtn.textContent = "Resend Code";
+        resendBtn.textContent = "Resend verification code";
       }
     });
   }
@@ -280,7 +380,7 @@ document.addEventListener("DOMContentLoaded", () => {
         showToast(err.message, "error");
       } finally {
         btn.disabled = false;
-        btn.textContent = "Send Recovery Code";
+        btn.textContent = "Send recovery code";
       }
     });
   }
@@ -306,13 +406,13 @@ document.addEventListener("DOMContentLoaded", () => {
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Reset failed.");
 
-        showToast("Password updated! Please sign in with your new password.", "success");
+        showToast("Password updated. Please sign in with your new password.", "success");
         switchView("login");
       } catch (err) {
         showToast(err.message, "error");
       } finally {
         btn.disabled = false;
-        btn.textContent = "Save Password";
+        btn.textContent = "Save password";
       }
     });
   }

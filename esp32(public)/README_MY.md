@@ -24,13 +24,13 @@
 [Boot] --> [Muat Konfigurasi MQTT NVS] --> [Portal WiFiManager (tamat 20 saat)]
    |
    v
-[Mulakan Bas Dwi-I2C: GPIO 21/22 & 18/19 @ IMUPLUS] --> [Mulakan ADC 12-bit GPIO 32]
+[Mulakan Bas Dwi-I2C: GPIO 21/22 & 18/19 @ 100 kHz, 50ms timeout, IMUPLUS] --> [Mulakan ADC 12-bit GPIO 32]
    |
    v
 [Sambung Broker MQTT + Tetap LWT "offline"] --> [Siar "online" + Langgan cmd/<MAC>]
    |
    v
-[Mod IDLE] --("mode:elbow" / "mode:wrist")--> [Telemetri 20 Hz + Tangkapan Puncak 1 kHz]
+[Mod IDLE] --("mode:elbow" / "mode:wrist" auto-aktif oleh UI)--> [Telemetri Nyahganding Pulas 20 Hz + Pemulihan Auto + Log Serial 500ms]
 ```
 
 ## 📚 Panduan Subsistem

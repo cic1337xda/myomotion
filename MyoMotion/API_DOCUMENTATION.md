@@ -63,7 +63,7 @@ Commands: `tare`, `baseline`, `calibrate`, `reset`, `elbow:min`, `elbow:max`, `e
 
 | Method | Endpoint | Auth | Description |
 | :--- | :--- | :---: | :--- |
-| `POST` | `/api/rehab/session/start` | Cookie | Starts session (`target_joint`: `elbow` \| `wrist`), dispatches mode command |
+| `POST` | `/api/rehab/session/start` | Cookie | Starts session (`target_joint`: `elbow` \| `wrist`, `patient_name` defaults to `"Self"`), dispatches mode command |
 | `POST` | `/api/rehab/session/stop` | Cookie | Commits ROM (`max_flexion_deg`, `max_extension_deg`), `%MVC`, `reps_count`, `duration_seconds` |
 | `GET` | `/api/rehab/history` | Cookie | Returns user-scoped history (optional `?joint=elbow\|wrist&limit=25`) |
 | `GET` | `/api/rehab/session/{id}` | Cookie | Returns single session details (ownership enforced) |
@@ -74,6 +74,6 @@ Commands: `tare`, `baseline`, `calibrate`, `reset`, `elbow:min`, `elbow:max`, `e
 ## ⚡ 5. Live Telemetry (`/api/telemetry` &amp; `/ws/telemetry`)
 
 * **`GET /api/telemetry/live/{mac}`:** Instant snapshot of cached MQTT state for polling/hydration.
-* **`WS /ws/telemetry`:** Pushes real-time JSON events to the browser:
+* **`WS /ws/telemetry`:** Pushes real-time JSON events to the browser (backend also logs a throttled 1 Hz `[MQTT DATA <MAC>]` telemetry summary and `[MQTT WARN]` frame alerts to stdout):
   * `{"type": "device_status", "mac": "...", "is_online": true, "timestamp": "..."}`
   * `{"type": "telemetry", "mac": "...", "data": { ... }}`

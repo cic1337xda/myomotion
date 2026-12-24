@@ -33,6 +33,7 @@ resendapi.txt
 
 # Session Logs & Work Artifacts
 ocsession.txt
+agysession.txt
 *.log
 
 # Docker, IDE & OS Artifacts

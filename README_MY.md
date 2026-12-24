@@ -39,9 +39,9 @@
                                                                                Klien         |
                                                                                Paho-MQTT     v
 +----------------------------------+       WebSocket (/ws/telemetry)           +---------------------------+
-|     Papan Pemuka Klinikal Web    | <======================================== |  Enjin Backend FastAPI    |
-|  - Animasi Lengan Kanvas 60 FPS  |                                           |  - JWT HttpOnly + Lockout |
-|  - Kalibrasi ROM & Kiraan Rep    | <---------------------------------------> |  - SlowAPI + Guard CSRF   |
+|   Papan Pemuka Studio 3D Web     | <======================================== |  Enjin Backend FastAPI    |
+|  - Lengan & Pergelangan 3D WebGL |                                           |  - JWT HttpOnly + Lockout |
+|  - HUD Terapung + Jadual Sejarah | <---------------------------------------> |  - SlowAPI + Guard CSRF   |
 |  - Osiloskop %MVC EMG Langsung   |          REST API (/api/*)                |  - PostgreSQL + Alembic   |
 +----------------------------------+                                           +-------------+-------------+
                                                                                              |
@@ -60,7 +60,7 @@
 </p>
 
 * 📄 **Muat Turun PDF Skematik Boleh Cetak:** [`Schematic_myomotion_2026-11-12.pdf`](Schematic_myomotion_2026-11-12.pdf)
-* 📄 **Panduan Terperinci Pinout & Pendawaian:** [`esp32/PINOUT_AND_WIRING_MY.md`](esp32/PINOUT_AND_WIRING_MY.md)
+* 📄 **Panduan Terperinci Pinout & Pendawaian:** [`esp32(public)/PINOUT_AND_WIRING_MY.md`](esp32%28public%29/PINOUT_AND_WIRING_MY.md)
 
 ---
 
@@ -80,13 +80,15 @@
 
 ## ✨ Ciri Utama &amp; Inovasi Algoritma
 
-* **Kinematik 6-DoF Bebas Magnetometer (`IMUPLUS`):** Mengunci kedua-dua sensor Bosch BNO055 kepada gabungan Giroskop + Akselerometer bagi mengelakkan lonjakan sudut secara tiba-tiba akibat gangguan wayar atau medan magnet dalaman.
-* **Saluran Dwi-Senaman Sagital:**
-  * **Elbow Curl (Biceps):** Sesaran kuaternion relatif $\theta = 2 \arccos(|w|)$ dengan sasaran ROM Lurus (`Min`) dan Fleksi Maksimum (`Max`) boleh kalibrasi.
-  * **Wrist Curl (Forearm):** Unjuran vektor pic sagital bebas singulariti $\text{atan2}(-v_z, v_x)$ dengan had ROM Bawah (`Bottom`) dan Atas (`Top`) boleh kalibrasi.
+* **Kinematik 6-DoF Bebas Magnetometer (`IMUPLUS`) & Pemulihan Automatik:** Mengunci kedua-dua sensor Bosch BNO055 kepada gabungan Giroskop + Akselerometer melalui dwi-bas I2C 100 kHz bertamat masa 50 ms, pengawal anti-`NaN`/kuaternion-sifar, serta pemulihan `IMUPLUS` automatik jika berlaku *brownout*.
+* **Saluran Dwi-Senaman Nyahganding Pulas (*Twist-Decoupled*):**
+  * **Penyingkiran Ofset Bingkai Distal:** Mengira $q_{\text{joint}} = q_{\text{offset}}^* \otimes q_{\text{rel}}$ bagi menghapuskan kebocoran sudut gulung (*roll crosstalk*) pemasangan antara dua sensor untuk kedua-dua senaman.
+  * **Elbow Curl (Biceps):** Sudut hayunan paksi tulang tulen $\theta = \text{atan2}\!\left(\sqrt{v_y^2 + v_z^2},\; v_x\right)$ sepanjang paksi membujur $[1, 0, 0]^T$ — kebal sepenuhnya terhadap pulasan lengan kiri-kanan ($\pm 180^\circ$ pronasi/supinasi kekal $0.0^\circ$) dan sudut pemasangan tali sensor, dengan had ROM Lurus (`Min`) dan Fleksi Maksimum (`Max`).
+  * **Wrist Curl (Forearm):** Unjuran pic sagital 1-DoF bertanda $\phi = \text{atan2}(-v_z, v_x)$ yang hanya mengukur lenturan naik-turun sambil mengabaikan pulasan pergelangan tangan serta sisihan kiri-kanan, dengan had ROM Bawah (`Bottom`) dan Atas (`Top`).
 * **Bioumpan Balik MyoWare 2.0 12-Bit:** Penapis purata 8-sampel dengan penormalan dua titik **Relax Baseline (0%)** dan **Max Grip Peak 3-Saat (100%)**.
 * **Mesin Keadaan Ulangan Hibrid (Disahkan EMG):** Mengira ulangan sah hanya apabila sendi merentasi julat ROM terkalibrasi (`<=25%` ke `>=75%`) *serta* pengaktifan otot melebihi `>= 20% MVC`, mengelakkan ayunan tangan pasif daripada dikira sebagai ulangan.
-* **Kanvas Lengan Berartikulasi 60 FPS:** Animasi pelayar masa nyata dengan peta haba pengaktifan otot dinamik (Biru $\rightarrow$ Hijau $\rightarrow$ Merah) serta bar kemajuan ROM menegak.
+* **UI Studio Klinikal 3D Satu-Halaman:** Pentas skrin penuh **Three.js WebGL lengan & pergelangan tangan anatomi 3D** (dengan sandaran Kanvas 2D), kontraksi otot & cahaya sEMG dinamik, gelembung HUD terapung, helaian Sejarah Sesi + eksport CSV apabila tatal ke bawah, modal Tetapan terapung, pop-up pengesahan tersuai, tema Cerah Warm Stone / Gelap Espresso Titanium, serta skrin log masuk sinema 3D.
+* **Pengaktifan Automatik & Diagnostik Langsung:** Papan pemuka memilih peranti berdaftar secara automatik dan menghantar arahan `mode:elbow`/`mode:wrist` dari mod `IDLE`; ESP32 memaparkan log Serial `[LIVE]` setiap 500 ms manakala `myomotion_backend` mencatat log `[MQTT DATA]` setiap 1 saat dalam Docker.
 * **Keselamatan Bertaraf Perusahaan:** JWT disimpan secara eksklusif dalam kuki `HttpOnly`, `Secure`, `SameSite=Lax`, pengesahan asal CSRF, penguncian akaun 15 minit selepas 5 cubaan log masuk gagal, OTP Resend 10 minit sekali guna, pengehadan kadar `SlowAPI`, serta kontena Docker bukan-root.
 
 ---
@@ -103,7 +105,7 @@
 ├── favicon.ico
 ├── Schematic_myomotion_2026-11-12.png
 ├── Schematic_myomotion_2026-11-12.pdf
-├── esp32/
+├── esp32(public)/
 │   ├── README.md
 │   ├── README_MY.md
 │   ├── PINOUT_AND_WIRING.md
@@ -190,7 +192,7 @@ docker compose up -d --build
 ```
 
 ### 2. Muat Naik Perisian Tegar ESP32 atau Jalankan Simulator Perkakasan
-* **ESP32 Fizikal:** Buka `esp32/MyoMotion_ESP32_Firmware/MyoMotion_ESP32_Firmware.ino` dalam Arduino IDE, muat naik ke ESP32, sambung ke WiFi `MyoMotionAP` (portal tawan 20 saat), dan masukkan SSID WiFi serta hos/port broker MQTT anda. Panduan penuh: [`esp32/FLASHING_AND_SETUP_MY.md`](esp32/FLASHING_AND_SETUP_MY.md).
+* **ESP32 Fizikal:** Buka `esp32(public)/MyoMotion_ESP32_Firmware/MyoMotion_ESP32_Firmware.ino` dalam Arduino IDE, muat naik ke ESP32, sambung ke WiFi `MyoMotionAP` (portal tawan 20 saat), dan masukkan SSID WiFi serta hos/port broker MQTT anda. Panduan penuh: [`esp32(public)/FLASHING_AND_SETUP_MY.md`](esp32%28public%29/FLASHING_AND_SETUP_MY.md).
 * **Simulator Perkakasan (Tanpa ESP32):**
   ```bash
   cd MyoMotion
@@ -199,8 +201,8 @@ docker compose up -d --build
 
 ### 3. Akses Papan Pemuka
 1. Layari `http://localhost:8841/login` dan daftar akaun anda menggunakan OTP e-mel.
-2. Buka **Device Settings** (`/settings`) dan daftarkan alamat MAC ESP32 anda (cth: `CC7B5C284994`).
-3. Buka **Active Rehab** (`/rehab`), pilih **Elbow Curl** atau **Wrist Curl**, kalibrasi Relax/MVC serta had ROM, dan mulakan sesi rakaman.
+2. Pada papan pemuka studio satu-halaman (`/`), klik ikon gear **Settings** (`/#settings`) dan pautkan alamat MAC ESP32 anda (cth: `CC7B5C284994`).
+3. Tutup modal tersebut — studio akan memilih dan mengaktifkan mod ESP32 anda secara automatik. Pilih **Elbow Curl** atau **Wrist Curl**, kalibrasi Relax/MVC serta had ROM, mulakan rakaman, dan tatal ke bawah bila-bila masa untuk melihat atau mengeksport **Sejarah Sesi** (laluan lama `/rehab`, `/history`, `/settings` diubah hala automatik ke `/`, `/#history`, dan `/#settings`).
 
 ---
 

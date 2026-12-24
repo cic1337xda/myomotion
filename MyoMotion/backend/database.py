@@ -98,7 +98,7 @@ class RehabSession(Base):
     device_mac = Column(String(32), nullable=True)
     target_joint = Column(String(20), nullable=False)  # "elbow" | "wrist"
     target_muscle = Column(String(20), nullable=False)  # "biceps" | "forearm"
-    patient_name = Column(String(100), default="Patient", nullable=False)
+    patient_name = Column(String(100), default="Self", nullable=False)
     
     start_time = Column(DateTime, default=now_local, nullable=False)
     end_time = Column(DateTime, nullable=True)

@@ -1,6 +1,6 @@
 # MyoMotion Web Platform & Docker Stack
 
-> Containerized FastAPI backend, PostgreSQL database, Eclipse Mosquitto MQTT broker, and Liquid Glass Nginx frontend.
+> Containerized FastAPI backend, PostgreSQL database, Eclipse Mosquitto MQTT broker, and single-page Three.js 3D Clinical Studio Nginx frontend.
 
 ## 📑 Language Options / Pilihan Bahasa
 * 🇬🇧 **[English (Current)](README.md)**
@@ -13,7 +13,7 @@
 * **Backend:** FastAPI 0.111, SQLAlchemy 2.0, Alembic, PyJWT, Passlib (Bcrypt), SlowAPI, Resend, Paho-MQTT
 * **Database:** PostgreSQL 15 (`Asia/Kuala_Lumpur` synchronized)
 * **Messaging:** Eclipse Mosquitto (TCP + WebSockets) &amp; FastAPI WebSocket bridge (`/ws/telemetry`)
-* **Frontend:** Vanilla HTML5, CSS3 (Apple Liquid Glass), ES6 JS, 60 FPS HTML5 Canvas Engine
+* **Frontend:** Vanilla HTML5, CSS3 (Warm Stone Light / Espresso Titanium Dark, Terracotta Copper & Botanical Teal, Reddit Sans + JetBrains Mono), ES6 JS, Interactive Three.js WebGL 3D Sculpted Arm &amp; Wrist Engine (with 2D Canvas fallback), Floating Glass HUD Bubbles, Scroll-Choreographed Session History Sheet &amp; Floating Settings Modal
 
 ---
 

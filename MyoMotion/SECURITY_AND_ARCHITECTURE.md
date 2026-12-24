@@ -25,14 +25,16 @@
 
 ## 🧠 2. Biomechanical Kinematics & Rep Counting Algorithm
 
-### A. Elbow Curl (Biceps — 1-DoF Quaternion Displacement)
-* Relative orientation: $q_{\text{rel}} = q_{\text{prox}}^* \otimes q_{\text{dist}}$, zero-referenced via $q_{\text{joint}} = q_{\text{rel}} \otimes q_{\text{offset}}^*$.
-* Flexion angle: $\theta = 2 \arccos(|w|)$ smoothed with EMA ($\alpha = 0.20$).
+### A. Elbow Curl (Biceps — Swing-Twist Decoupled Bone-Axis Angle)
+* Relative orientation: $q_{\text{rel}} = q_{\text{prox}}^* \otimes q_{\text{dist}}$, zero-referenced in the distal local frame via $q_{\text{joint}} = q_{\text{offset}}^* \otimes q_{\text{rel}}$ (eliminates mounting roll crosstalk between proximal and distal straps).
+* Rotates the distal longitudinal bone axis $\mathbf{v} = [1, 0, 0]^T$ via $\mathbf{v}' = q_{\text{joint}} \otimes \mathbf{v} \otimes q_{\text{joint}}^*$ and computes the pure swing angle:
+  $$\theta = \text{atan2}\!\left(\sqrt{v_y^2 + v_z^2},\; v_x\right)$$
+  smoothed with EMA ($\alpha = 0.20$). Completely immune to forearm pronation/supination twist ($\pm 180^\circ$ stays $0.0^\circ$) and strap roll angle around the forearm.
 * Calibrated ROM normalization between **Straight (`elbow_min`)** and **Max Flex (`elbow_max`)**:
   $$\text{progress} = \frac{\theta - \theta_{\min}}{\theta_{\max} - \theta_{\min}}$$
 
-### B. Wrist Curl (Forearm — 1-DoF Sagittal Pitch)
-* Projects longitudinal axis $[1, 0, 0]^T$ via analytical quaternion rotation to extract sagittal pitch $\phi = \text{atan2}(-v_z, v_x)$ without gimbal lock.
+### B. Wrist Curl (Forearm — Signed 1-DoF Sagittal Pitch)
+* Uses the same distal-frame offset removal $q_{\text{joint}} = q_{\text{offset}}^* \otimes q_{\text{rel}}$ and projects longitudinal axis $[1, 0, 0]^T$ to extract signed sagittal pitch $\phi = \text{atan2}(-v_z, v_x)$ without gimbal lock — isolating up/down flexion-extension while rejecting wrist twist and radial/ulnar deviation.
 * Calibrated ROM normalization between **Bottom (`bottom`)** and **Top (`top`)**:
   $$\text{progress} = \frac{\phi - \phi_{\text{bottom}}}{\phi_{\text{top}} - \phi_{\text{bottom}}}$$
 

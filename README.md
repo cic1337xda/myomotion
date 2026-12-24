@@ -39,9 +39,9 @@
                                                                                Paho-MQTT     |
                                                                                Client        v
 +----------------------------------+       WebSocket (/ws/telemetry)           +---------------------------+
-|     Clinician Web Dashboard      | <======================================== |  FastAPI Backend Engine   |
-|  - 60 FPS Canvas Arm Simulation  |                                           |  - JWT HttpOnly + Lockout |
-|  - ROM Calibration & Rep Counter | <---------------------------------------> |  - SlowAPI + CSRF Guard   |
+|    Clinician 3D Web Dashboard    | <======================================== |  FastAPI Backend Engine   |
+|  - Three.js 3D Arm & Wrist Stage |                                           |  - JWT HttpOnly + Lockout |
+|  - Floating HUD + History Sheet  | <---------------------------------------> |  - SlowAPI + CSRF Guard   |
 |  - Live %MVC EMG Oscilloscope    |          REST API (/api/*)                |  - PostgreSQL + Alembic   |
 +----------------------------------+                                           +-------------+-------------+
                                                                                              |
@@ -60,7 +60,7 @@
 </p>
 
 * 📄 **Download Printable Schematic PDF:** [`Schematic_myomotion_2026-11-12.pdf`](Schematic_myomotion_2026-11-12.pdf)
-* 📄 **Detailed Wiring & Pinout Guide:** [`esp32/PINOUT_AND_WIRING.md`](esp32/PINOUT_AND_WIRING.md)
+* 📄 **Detailed Wiring & Pinout Guide:** [`esp32(public)/PINOUT_AND_WIRING.md`](esp32%28public%29/PINOUT_AND_WIRING.md)
 
 ---
 
@@ -80,13 +80,15 @@
 
 ## ✨ Key Features & Algorithmic Highlights
 
-* **Magnetometer-Free 6-DoF Kinematics (`IMUPLUS`):** Locks both Bosch BNO055 sensors into Gyro + Accelerometer fusion to eliminate sudden heading jumps caused by moving power cables or indoor electromagnetic noise.
-* **Dual-Exercise Sagittal Pipeline:**
-  * **Elbow Curl (Biceps):** Relative quaternion displacement $\theta = 2 \arccos(|w|)$ with configurable Straight (`Min`) and Max Flexion (`Max`) ROM targets.
-  * **Wrist Curl (Forearm):** Singularity-free sagittal pitch projection $\text{atan2}(-v_z, v_x)$ with configurable Bottom (`Lowest`) and Top (`Highest`) ROM boundaries.
+* **Magnetometer-Free 6-DoF Kinematics (`IMUPLUS`) & Auto-Recovery:** Locks both Bosch BNO055 sensors into Gyro + Accelerometer fusion over dual 100 kHz I2C buses with 50 ms timeouts, `NaN`/zero-quaternion guards, and automatic `IMUPLUS` brownout recovery.
+* **Twist-Decoupled Dual-Exercise Pipeline:**
+  * **Distal-Frame Offset Removal:** Computes $q_{\text{joint}} = q_{\text{offset}}^* \otimes q_{\text{rel}}$ to eliminate sensor mounting roll crosstalk across both exercises.
+  * **Elbow Curl (Biceps):** Pure bone-axis swing angle $\theta = \text{atan2}\!\left(\sqrt{v_y^2 + v_z^2},\; v_x\right)$ along local axis $[1, 0, 0]^T$ — completely immune to forearm pronation/supination twist ($\pm 180^\circ$) and strap roll placement, with configurable Straight (`Min`) and Max Flexion (`Max`) ROM targets.
+  * **Wrist Curl (Forearm):** Signed 1-DoF sagittal pitch projection $\phi = \text{atan2}(-v_z, v_x)$ isolating up/down flexion-extension while rejecting wrist twist and radial/ulnar deviation, with configurable Bottom (`Lowest`) and Top (`Highest`) ROM boundaries.
 * **MyoWare 2.0 12-Bit Biofeedback:** 8-sample oversampling filter with two-point **Relax Baseline (0%)** and **3-Second Max Grip Peak (100%)** normalization.
 * **Hybrid EMG-Verified Repetition State Machine:** Counts valid repetitions only when the joint travels across calibrated ROM zones (`<=25%` to `>=75%`) *and* muscle activation exceeds `>= 20% MVC`, preventing passive arm swings from registering as reps.
-* **60 FPS Articulated Arm Canvas:** Real-time browser animation with dynamic muscle activation heatmap (Blue $\rightarrow$ Green $\rightarrow$ Red) and vertical ROM progress bar.
+* **Single-Page 3D Clinical Studio UI:** Full-viewport interactive **Three.js WebGL sculpted anatomical arm & wrist** (with 2D Canvas fallback), dynamic muscle contraction & sEMG glow, floating HUD bubbles, scroll-choreographed Session History & CSV export sheet, floating Settings modal, custom confirmation dialogs, Warm Stone Light / Espresso Titanium Dark themes, and a 3D cinema login screen.
+* **Silent Auto-Arm & Live Diagnostics:** Dashboard automatically selects the linked node and arms `mode:elbow`/`mode:wrist` from `IDLE` on connect; ESP32 prints 500 ms `[LIVE]` Serial telemetry and `myomotion_backend` logs throttled 1 Hz `[MQTT DATA]` lines for easy debugging.
 * **Enterprise-Grade Security:** JWT stored strictly in `HttpOnly`, `Secure`, `SameSite=Lax` cookies, CSRF origin validation, 15-minute lockout after 5 failed logins, 10-minute single-use Resend OTPs, `SlowAPI` rate limiting, and non-root Docker execution.
 
 ---
@@ -103,7 +105,7 @@
 ├── favicon.ico
 ├── Schematic_myomotion_2026-11-12.png
 ├── Schematic_myomotion_2026-11-12.pdf
-├── esp32/
+├── esp32(public)/
 │   ├── README.md
 │   ├── README_MY.md
 │   ├── PINOUT_AND_WIRING.md
@@ -190,7 +192,7 @@ docker compose up -d --build
 ```
 
 ### 2. Flash ESP32 Firmware or Run Hardware Simulator
-* **Physical ESP32:** Open `esp32/MyoMotion_ESP32_Firmware/MyoMotion_ESP32_Firmware.ino` in Arduino IDE, flash to ESP32, connect to the `MyoMotionAP` WiFi portal (20-second captive portal window), and enter your WiFi & MQTT broker host/port. Full guide: [`esp32/FLASHING_AND_SETUP.md`](esp32/FLASHING_AND_SETUP.md).
+* **Physical ESP32:** Open `esp32(public)/MyoMotion_ESP32_Firmware/MyoMotion_ESP32_Firmware.ino` in Arduino IDE, flash to ESP32, connect to the `MyoMotionAP` WiFi portal (20-second captive portal window), and enter your WiFi & MQTT broker host/port. Full guide: [`esp32(public)/FLASHING_AND_SETUP.md`](esp32%28public%29/FLASHING_AND_SETUP.md).
 * **Hardware Simulator (No ESP32 Required):**
   ```bash
   cd MyoMotion
@@ -199,8 +201,8 @@ docker compose up -d --build
 
 ### 3. Access the Dashboard
 1. Navigate to `http://localhost:8841/login` and register your account via Email OTP.
-2. Open **Device Settings** (`/settings`) and link your ESP32 MAC address (e.g., `CC7B5C284994`).
-3. Launch **Active Rehab** (`/rehab`), choose **Elbow Curl** or **Wrist Curl**, calibrate Relax/MVC and ROM limits, and start recording.
+2. On the unified studio dashboard (`/`), click the **Settings** gear bubble (`/#settings`) and link your ESP32 MAC address (e.g., `CC7B5C284994`).
+3. Close the modal — the studio auto-selects and arms your connected ESP32 node. Switch between **Elbow Curl** and **Wrist Curl**, calibrate Relax/MVC and ROM limits, start recording, and scroll down anytime to inspect or export **Session History** (legacy URLs `/rehab`, `/history`, `/settings` automatically redirect to `/`, `/#history`, and `/#settings`).
 
 ---
 

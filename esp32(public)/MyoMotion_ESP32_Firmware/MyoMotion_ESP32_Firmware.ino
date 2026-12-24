@@ -91,6 +91,9 @@ float wristTopPitch    =  40.0;
 // Telemetry transmission timing (20 Hz = 50ms)
 unsigned long lastTelemetryTime = 0;
 const unsigned long TELEMETRY_INTERVAL_MS = 50;
+unsigned long lastSerialLogTime = 0;
+int proxZeroCount = 0;
+int distZeroCount = 0;
 
 // --- 4. MyoWare 2.0 EMG Biofeedback Signal Extraction ---
 int emgBaselineRaw = 0;      // RELAX reference -> represents 0% activation
@@ -157,19 +160,46 @@ float computePctMVC(int rawValue) {
 }
 
 // ==============================================================================
-// CALIBRATION ROUTINES (Joint Kinematics)
+// CALIBRATION ROUTINES (Joint Kinematics — Anti-NaN Protected)
 // ==============================================================================
 
+bool isValidQuat(const imu::Quaternion& q) {
+  float m = q.magnitude();
+  return isfinite(m) && m > 0.001f &&
+         isfinite(q.w()) && isfinite(q.x()) && isfinite(q.y()) && isfinite(q.z());
+}
+
 void performZeroCalibration() {
-  imu::Quaternion qProx = bnoProximal.getQuat();
-  imu::Quaternion qDist = bnoDistal.getQuat();
+  bool calibrated = false;
 
-  qInitialOffset = qProx.conjugate() * qDist;
-  qInitialOffset.normalize();
+  // Retry briefly in case either BNO055 is mid-update or recovering from an I2C stretch
+  for (int attempt = 0; attempt < 10; attempt++) {
+    imu::Quaternion qProx = bnoProximal.getQuat();
+    imu::Quaternion qDist = bnoDistal.getQuat();
 
-  smoothedElbowAngle = 0.0;
-  smoothedWristPitch = 0.0;
-  Serial.println("[CALIBRATION] Joint baseline zeroed successfully (0 deg).");
+    if (isValidQuat(qProx) && isValidQuat(qDist)) {
+      imu::Quaternion qRel = qProx.conjugate() * qDist;
+      if (isValidQuat(qRel)) {
+        qRel.normalize();
+        qInitialOffset = qRel;
+        calibrated = true;
+        break;
+      }
+    }
+    delay(25);
+  }
+
+  if (!calibrated && !isValidQuat(qInitialOffset)) {
+    qInitialOffset = imu::Quaternion(1.0, 0.0, 0.0, 0.0);
+    Serial.println("[WARN] Zero calibration received invalid I2C frame; using safe identity offset.");
+  } else if (calibrated) {
+    Serial.println("[CALIBRATION] Joint baseline zeroed successfully (0 deg).");
+  } else {
+    Serial.println("[WARN] Zero calibration skipped bad I2C frame; kept previous valid offset.");
+  }
+
+  smoothedElbowAngle = 0.0f;
+  smoothedWristPitch = 0.0f;
 }
 
 // ==============================================================================
@@ -299,9 +329,13 @@ void setup() {
   Serial.printf("[WIFI] Connected to: %s\n", WiFi.SSID().c_str());
   Serial.printf("[MQTT] Configured Broker: %s:%d\n", mqtt_server, mqtt_port);
 
-  // Initialize Dual I2C Buses
+  // Initialize Dual I2C Buses (100 kHz + 50ms timeout for BNO055 clock-stretching stability)
   Wire.begin(I2C_SDA_PIN_1, I2C_SCL_PIN_1);
+  Wire.setClock(100000);
+  Wire.setTimeOut(50);
   I2C_Bus2.begin(I2C_SDA_PIN_2, I2C_SCL_PIN_2);
+  I2C_Bus2.setClock(100000);
+  I2C_Bus2.setTimeOut(50);
 
   if (!bnoProximal.begin()) {
     Serial.println("[ERROR] Proximal sensor initialization failed.");
@@ -385,6 +419,7 @@ void loop() {
 
     int latestRaw = readSmoothedADC();
     float percentMVC = computePctMVC(latestRaw);
+    if (!isfinite(percentMVC)) percentMVC = 0.0f;
 
     String json = "{";
     json += "\"mac\":\"" + macAddress + "\",";
@@ -395,33 +430,110 @@ void loop() {
       imu::Quaternion qProx = bnoProximal.getQuat();
       imu::Quaternion qDist = bnoDistal.getQuat();
 
-      imu::Quaternion qRel = qProx.conjugate() * qDist;
-      qRel.normalize();
+      bool proxOk = isValidQuat(qProx);
+      bool distOk = isValidQuat(qDist);
 
-      imu::Quaternion qJoint = qRel * qInitialOffset.conjugate();
-      qJoint.normalize();
+      // Auto-recover if BNO055 brownout-resets into CONFIGMODE (returns 0-quat continuously)
+      if (!proxOk) {
+        if (++proxZeroCount >= 10) {
+          proxZeroCount = 0;
+          Serial.println("[I2C RECOVER] Proximal BNO055 (GPIO 21/22) returned 0-quat! Re-initializing IMUPLUS...");
+          bnoProximal.begin(OPERATION_MODE_IMUPLUS);
+          bnoProximal.setExtCrystalUse(true);
+        }
+      } else {
+        proxZeroCount = 0;
+      }
+
+      if (!distOk) {
+        if (++distZeroCount >= 10) {
+          distZeroCount = 0;
+          Serial.println("[I2C RECOVER] Distal BNO055 (GPIO 18/19) returned 0-quat! Re-initializing IMUPLUS...");
+          bnoDistal.begin(OPERATION_MODE_IMUPLUS);
+          bnoDistal.setExtCrystalUse(true);
+        }
+      } else {
+        distZeroCount = 0;
+      }
+
+      bool validFrame = proxOk && distOk;
+      imu::Quaternion qJoint(1.0, 0.0, 0.0, 0.0);
+
+      if (validFrame) {
+        if (!isValidQuat(qInitialOffset)) {
+          qInitialOffset = imu::Quaternion(1.0, 0.0, 0.0, 0.0);
+        }
+        imu::Quaternion qRel = qProx.conjugate() * qDist;
+        if (isValidQuat(qRel)) {
+          qRel.normalize();
+          // Left-multiply by inverse offset -> expresses motion strictly in distal local frame
+          // Decouples mounting roll offset & guarantees axial forearm twist (X) cancels out cleanly!
+          qJoint = qInitialOffset.conjugate() * qRel;
+          if (isValidQuat(qJoint)) {
+            qJoint.normalize();
+          } else {
+            validFrame = false;
+          }
+        } else {
+          validFrame = false;
+        }
+      }
 
       if (currentMode == MODE_ELBOW) {
-        float wComponent = constrain(abs(qJoint.w()), 0.0f, 1.0f);
-        float rawAngle = 2.0f * acos(wComponent) * 180.0f / PI;
-        smoothedElbowAngle = (FILTER_ALPHA * rawAngle) + ((1.0f - FILTER_ALPHA) * smoothedElbowAngle);
+        if (validFrame) {
+          // Pure Swing-Twist Decoupled Elbow Flexion (bone-axis swing of local X [1,0,0])
+          // Completely immune to forearm pronation/supination twist (roll around X)
+          // AND works regardless of strap roll angle around the forearm!
+          float qw = qJoint.w(), qx = qJoint.x(), qy = qJoint.y(), qz = qJoint.z();
+          float vx = 1.0f - 2.0f * (qy * qy + qz * qz);
+          float vy = 2.0f * (qx * qy + qw * qz);
+          float vz = 2.0f * (qx * qz - qw * qy);
+
+          float rawAngle = atan2f(hypotf(vy, vz), vx) * 180.0f / M_PI;
+          if (isfinite(rawAngle)) {
+            if (!isfinite(smoothedElbowAngle)) smoothedElbowAngle = rawAngle;
+            smoothedElbowAngle = (FILTER_ALPHA * rawAngle) + ((1.0f - FILTER_ALPHA) * smoothedElbowAngle);
+          }
+        }
+        if (!isfinite(smoothedElbowAngle)) smoothedElbowAngle = 0.0f;
 
         json += "\"mode\":\"elbow\",";
         json += "\"angle\":" + String(smoothedElbowAngle, 1) + ",";
         json += "\"elbow_min\":" + String(elbowMinAngle, 1) + ",";
         json += "\"elbow_max\":" + String(elbowMaxAngle, 1) + ",";
       } else {
-        float qw = qJoint.w(), qx = qJoint.x(), qy = qJoint.y(), qz = qJoint.z();
-        float vx = 1.0f - 2.0f * (qy * qy + qz * qz);
-        float vz = 2.0f * (qx * qz - qw * qy);
+        if (validFrame) {
+          // Wrist Curl: Pure 1-DoF Sagittal Pitch only (Flexion / Extension, Up / Down)
+          // Immune to forearm/wrist twist (roll around X) & radial/ulnar yaw!
+          float qw = qJoint.w(), qx = qJoint.x(), qy = qJoint.y(), qz = qJoint.z();
+          float vx = 1.0f - 2.0f * (qy * qy + qz * qz);
+          float vz = 2.0f * (qx * qz - qw * qy);
 
-        float rawPitch = atan2(-vz, vx) * 180.0f / M_PI;
-        smoothedWristPitch = (FILTER_ALPHA * rawPitch) + ((1.0f - FILTER_ALPHA) * smoothedWristPitch);
+          float rawPitch = atan2f(-vz, vx) * 180.0f / M_PI;
+          if (isfinite(rawPitch)) {
+            if (!isfinite(smoothedWristPitch)) smoothedWristPitch = rawPitch;
+            smoothedWristPitch = (FILTER_ALPHA * rawPitch) + ((1.0f - FILTER_ALPHA) * smoothedWristPitch);
+          }
+        }
+        if (!isfinite(smoothedWristPitch)) smoothedWristPitch = 0.0f;
 
         json += "\"mode\":\"wrist\",";
         json += "\"pitch\":" + String(smoothedWristPitch, 1) + ",";
         json += "\"bottom\":" + String(wristBottomPitch, 1) + ",";
         json += "\"top\":" + String(wristTopPitch, 1) + ",";
+      }
+
+      // Live Serial Diagnostics (every 500ms) so you can see both BNO055 health + EMG live
+      if (currentMillis - lastSerialLogTime >= 500) {
+        lastSerialLogTime = currentMillis;
+        Serial.printf("[LIVE] mode=%s | P_mag=%.2f(%s) D_mag=%.2f(%s) | %s=%.1f deg | EMG=%d (%.1f%%)\n",
+          currentMode == MODE_ELBOW ? "elbow" : "wrist",
+          (float)qProx.magnitude(), proxOk ? "OK" : "BAD!",
+          (float)qDist.magnitude(), distOk ? "OK" : "BAD!",
+          currentMode == MODE_ELBOW ? "angle" : "pitch",
+          currentMode == MODE_ELBOW ? smoothedElbowAngle : smoothedWristPitch,
+          latestRaw, percentMVC
+        );
       }
     }
 

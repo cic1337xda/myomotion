@@ -24,13 +24,13 @@
 [Boot] --> [Load NVS MQTT Config] --> [WiFiManager Portal (20s timeout)]
    |
    v
-[Init Dual I2C Buses: GPIO 21/22 & 18/19 @ IMUPLUS] --> [Init 12-bit ADC GPIO 32]
+[Init Dual I2C Buses: GPIO 21/22 & 18/19 @ 100 kHz, 50ms timeout, IMUPLUS] --> [Init 12-bit ADC GPIO 32]
    |
    v
 [Connect MQTT Broker + Set LWT "offline"] --> [Publish "online" + Subscribe cmd/<MAC>]
    |
    v
-[IDLE Mode] --("mode:elbow" / "mode:wrist")--> [20 Hz Telemetry + 1 kHz Peak Capture]
+[IDLE Mode] --("mode:elbow" / "mode:wrist" auto-armed by UI)--> [20 Hz Twist-Decoupled Telemetry + Auto-Recovery + 500ms Serial Log]
 ```
 
 ## 📚 Subsystem Guides
